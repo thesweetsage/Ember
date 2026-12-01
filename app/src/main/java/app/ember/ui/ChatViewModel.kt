@@ -740,6 +740,7 @@ class ChatViewModel : ViewModel() {
             ctx, ch.messages, words, wfmNotes,
             draft = if (rewrite) current else null,
             change = if (rewrite) wfmChange else null,
+            model = eps.first.model,
         )
         Store.lastPrompt = PromptBuilder.describe(prompt)
         val idx = wfmDrafts.size

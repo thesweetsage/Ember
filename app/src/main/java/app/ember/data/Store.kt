@@ -703,6 +703,15 @@ object Store {
         updateSettings(settings.copy(modelRules = settings.modelRules + (model to rules)))
     }
 
+    /** Write for me rules for this model (stored under "wfm:<model>"). */
+    fun wfmRulesFor(model: String): String =
+        settings.modelRules["wfm:$model"] ?: if (isGemma(model)) app.ember.ai.PromptBuilder.WFM_GEMMA_RULES else ""
+
+    fun setWfmRulesFor(model: String, rules: String) {
+        if (model.isBlank()) return
+        updateSettings(settings.copy(modelRules = settings.modelRules + ("wfm:$model" to rules)))
+    }
+
     fun isGemma(model: String) = model.contains("gemma", ignoreCase = true)
 
     fun updateSettings(s: Settings) {

@@ -101,6 +101,15 @@ object PromptBuilder {
             "- Questions are welcome when getting to know her or in real conversation. Never repeat a question that's already been asked or answered, never end on a question just to hand the turn back, and never ask whether to carry on.\n" +
             "- The pace fits the moment, logically. Moments meant to be lived in can take their time while she's staying in them: cuddling in bed, a date where they're getting to know each other, a heartfelt talk. Moments that are on the way to something reach their end: driving her home, getting ready, waiting. When the conversation winds down or she drifts off (looking out of the window, going quiet), they arrive. Don't keep inventing new questions or topics to stretch out a moment that's naturally ending."
 
+    /** Write for me on Gemma. Here {{char}} is her character and {{user}} is him (names are swapped in forUser). */
+    const val WFM_GEMMA_RULES =
+        "- Her reply moves the scene forward: {{char}} acts, decides and does things, not just reacts. Description supports the action and never replaces it: at most one paragraph of pure description.\n" +
+            "- {{char}} takes part actively, in her own way: even a sweet, shy or submissive {{char}} reaches for {{user}}, touches him, kisses him and gives him something to respond to. In intimate scenes she joins in (touching, kissing, undressing him, guiding him), never just lying there reacting.\n" +
+            "- When something is waiting (he's waiting for her, she said she'd be ten minutes, they agreed to meet somewhere), skip ahead: sum up briefly what she does in between, then end with her getting there, so {{user}}'s next reply picks up from the moment they meet.\n" +
+            "- Once {{char}} has said yes or agreed to something, it's settled: she doesn't ask again or check whether it's okay.\n" +
+            "- Real questions in conversation are fine. She never repeats a question that's already been asked or answered, and never ends on a question just to hand the turn back.\n" +
+            "- The pace fits the moment, logically. Moments meant to be lived in can take their time: cuddling in bed, a date, a heartfelt talk. Moments that are on the way to something reach their end: waiting, getting ready, travelling somewhere."
+
     private const val PACING =
         "Pace it like a real conversation: one beat per reply. React to what {{user}} just did or said and move things on only a little. " +
             "Answer only what was asked, in the fewest natural words, and let the rest come out later; never explain everything at once. " +
@@ -251,8 +260,9 @@ object PromptBuilder {
     /** "Write for me": the same story, written from the user's side, as their persona. */
     fun forUser(
         p: PromptContext, history: List<Message>, words: Int,
-        notes: String, draft: String?, change: String?,
+        notes: String, draft: String?, change: String?, model: String = "",
     ): List<ChatMsg> {
+        val gemma = Store.isGemma(model)
         val charName = p.character.name.ifBlank { "the character" }
         val userName = p.persona?.name?.ifBlank { null } ?: "the user's character"
         // Names are swapped so every ground rule now applies to the user's side.
@@ -293,6 +303,9 @@ object PromptBuilder {
                 append("A beat or line that is just \"...\" (or \"…\") means $userName says exactly that, a speechless \"...\" in quotes; write it as it is. ")
                 append("If the notes ask for dialogue between $userName and a side character (anyone other than $charName), write it as real back-and-forth dialogue in quotes, ")
                 append("with the side character's own lines spoken out loud, never summarised in prose.\n")
+            } else if (gemma) {
+                append("No notes were given, so write $userName's natural next move: respond to what $charName just said and did, then move things on, following the rules for this model. ")
+                append("Keep track of what has already happened (who is touching whom, what has already been said or asked) and don't repeat or contradict it. ")
             } else {
                 append("No notes were given, so write a short, simple reply: $userName's natural reaction to exactly what $charName just said and did in the last message. ")
                 append("Keep track of what has already happened (who is touching whom, what has already been said or asked) and don't repeat or contradict it. ")
@@ -303,7 +316,10 @@ object PromptBuilder {
                 append("Rewrite it with this change: ").append(change.trim()).append(". Keep everything else.\n")
             }
             append(fill(NATURAL_VOICE))
-            if (words <= 0 && notes.isBlank()) append("Length: about 80 to 150 words. ")
+            Store.wfmRulesFor(model).trim().takeIf { it.isNotEmpty() }?.let {
+                append("\n\nRules for this model (always follow; her notes still come first):\n").append(fill(it)).append("\n\n")
+            }
+            if (words <= 0 && notes.isBlank()) append(if (gemma) "Length: about 120 to 250 words. " else "Length: about 80 to 150 words. ")
             else if (words <= 0) append("Length: whatever it takes to cover every beat in the notes, and no more. Never pad. ")
             else append("Length: about $words words (roughly ${(words / 55).coerceAtLeast(2)} paragraphs), between ${words * 85 / 100} and ${words * 115 / 100}; stopping well short of it is a mistake. Reach it by deepening her body language, what she notices and her thoughts around the beats, never by adding new actions or lines. ")
             append("Write only $userName's part (plus any side characters her notes ask for) and stop there; never write $charName's actions, words or reactions. ")

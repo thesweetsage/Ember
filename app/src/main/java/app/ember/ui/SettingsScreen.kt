@@ -170,6 +170,9 @@ fun SettingsScreen(onBack: () -> Unit, openPersonas: () -> Unit, openCosts: () -
                     placeholder = "Optional. Extra rules sent only when this model writes the replies.", minLines = 3, maxLines = 8)
                 if (Store.isGemma(model)) Text("Ember's built-in pacing rule is switched off for Gemma; these rules replace it.",
                     fontSize = 12.sp, color = EmberColors.Dim)
+                var wfmRules by remember { mutableStateOf(Store.wfmRulesFor(model.trim())) }
+                EmberField("Write for me rules for this model", wfmRules, { wfmRules = it; Store.setWfmRulesFor(model.trim(), it) },
+                    placeholder = "Optional. Extra rules for Write for me drafts when this model writes them.", minLines = 3, maxLines = 8)
             }
             if (baseUrl.contains("openrouter", ignoreCase = true)) {
                 OutlinedButton(onClick = { picking = true }, shape = RoundedCornerShape(24.dp)) {
