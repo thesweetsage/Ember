@@ -262,7 +262,7 @@ class ChatViewModel : ViewModel() {
             cleanup(cid, messageId, idx, base, "")
             return
         }
-        val prompt = PromptBuilder.forCharacter(ctx, history, ch.replyWords, extra)
+        val prompt = PromptBuilder.forCharacter(ctx, history, ch.replyWords, extra, eps.first.model)
         Store.lastPrompt = PromptBuilder.describe(prompt)
         // A length typed in a note ("make it 700 words") raises the runaway stop so the reply isn't cut off.
         val asked = requestedWords(extra)
@@ -539,7 +539,7 @@ class ChatViewModel : ViewModel() {
         val last = ch.messages.lastOrNull() ?: return
         if (last.fromUser || !Store.hasApiKey) return
         val ctx = context(ch) ?: return
-        val prompt = PromptBuilder.forCharacter(ctx, ch.messages.dropLast(1), ch.replyWords, null)
+        val prompt = PromptBuilder.forCharacter(ctx, ch.messages.dropLast(1), ch.replyWords, null, model)
         val ep = Endpoint(Store.settings.baseUrl, Store.apiKey(), model)
         compareModel = model; compareText = ""; compareError = null; compareBusy = true
         compareJob = viewModelScope.launch(UsageTag(characterId)) {

@@ -694,6 +694,17 @@ object Store {
         write(File(dir, "wfm_rules.json"), Json.list(list) { Json.ground(it) })
     }
     fun resetWfmRules() = updateWfmRules(DEFAULT_WFM_RULES)
+    /** Rules for this model: what she saved for it, or Ember's faster-pace rules for Gemma until she edits them. */
+    fun rulesFor(model: String): String =
+        settings.modelRules[model] ?: if (isGemma(model)) app.ember.ai.PromptBuilder.GEMMA_RULES else ""
+
+    fun setRulesFor(model: String, rules: String) {
+        if (model.isBlank()) return
+        updateSettings(settings.copy(modelRules = settings.modelRules + (model to rules)))
+    }
+
+    fun isGemma(model: String) = model.contains("gemma", ignoreCase = true)
+
     fun updateSettings(s: Settings) {
         settings = s
         app.ember.ai.PromptBuilder.historyBudgetChars = budgetFor(s.contextChars)

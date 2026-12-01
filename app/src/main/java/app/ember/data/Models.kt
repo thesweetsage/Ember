@@ -166,6 +166,8 @@ data class Settings(
     val monthlyBudget: Double = 0.0,
     /** Ask for fingerprint (or screen lock) when opening the app. */
     val lockEnabled: Boolean = false,
+    /** Extra rules sent only when a given model writes the replies (model id -> rules). */
+    val modelRules: Map<String, String> = emptyMap(),
     /** Kept only to move an old single "your character" into a persona. */
     val legacyUserName: String = "",
     val legacyUserDescription: String = "",

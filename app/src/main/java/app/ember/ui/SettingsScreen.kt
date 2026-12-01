@@ -25,6 +25,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -163,6 +164,13 @@ fun SettingsScreen(onBack: () -> Unit, openPersonas: () -> Unit, openCosts: () -
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, capitalization = KeyboardCapitalization.None))
             EmberField("Model name", model, { model = it; status = null }, singleLine = true, placeholder = "deepseek-chat",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None))
+            key(model.trim()) {
+                var rules by remember { mutableStateOf(Store.rulesFor(model.trim())) }
+                EmberField("Rules for this model", rules, { rules = it; Store.setRulesFor(model.trim(), it) },
+                    placeholder = "Optional. Extra rules sent only when this model writes the replies.", minLines = 3, maxLines = 8)
+                if (Store.isGemma(model)) Text("Ember's built-in pacing rule is switched off for Gemma; these rules replace it.",
+                    fontSize = 12.sp, color = EmberColors.Dim)
+            }
             if (baseUrl.contains("openrouter", ignoreCase = true)) {
                 OutlinedButton(onClick = { picking = true }, shape = RoundedCornerShape(24.dp)) {
                     Text("Choose from OpenRouter models…", color = EmberColors.Text)

@@ -178,6 +178,7 @@ object Json {
         .put("priceIn", s.priceIn).put("priceOut", s.priceOut)
         .put("backupPriceIn", s.backupPriceIn).put("backupPriceOut", s.backupPriceOut)
         .put("monthlyBudget", s.monthlyBudget).put("lockEnabled", s.lockEnabled)
+        .put("modelRules", JSONObject().apply { s.modelRules.forEach { (k, v) -> put(k, v) } })
         .put("legacyUserName", s.legacyUserName).put("legacyUserDescription", s.legacyUserDescription)
 
     fun settings(o: JSONObject): Settings {
@@ -202,6 +203,7 @@ object Json {
             priceIn = o.optDouble("priceIn", 0.0), priceOut = o.optDouble("priceOut", 0.0),
             backupPriceIn = o.optDouble("backupPriceIn", d.backupPriceIn), backupPriceOut = o.optDouble("backupPriceOut", d.backupPriceOut),
             monthlyBudget = o.optDouble("monthlyBudget", 0.0), lockEnabled = o.optBoolean("lockEnabled", false),
+            modelRules = o.optJSONObject("modelRules")?.let { m -> m.keys().asSequence().associateWith { m.optString(it, "") } }.orEmpty(),
             // Older versions stored "userName"/"userDescription"; they become your first persona.
             legacyUserName = o.str("legacyUserName").ifEmpty { o.str("userName") },
             legacyUserDescription = o.str("legacyUserDescription").ifEmpty { o.str("userDescription") },

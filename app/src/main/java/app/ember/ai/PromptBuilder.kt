@@ -9,6 +9,7 @@ import app.ember.data.Message
 import app.ember.data.Persona
 import app.ember.data.Preset
 import app.ember.data.Rule
+import app.ember.data.Store
 
 /** Everything a prompt is built from. */
 data class PromptContext(
@@ -92,6 +93,14 @@ object PromptBuilder {
             "flowing sentences, never dramatic one-word or fragment sentences on their own. "
 
     /** One beat per reply: the most common way replies feel stretched and unnatural. */
+    /** Faster-pace rules for Gemma (it describes beautifully but stalls and keeps asking permission). Editable per model in Settings. */
+    const val GEMMA_RULES =
+        "- Every reply moves the scene forward: something happens, changes or gets decided. Description supports the action and never replaces it: at most one paragraph of pure description, the rest is {{char}} doing, saying and deciding things.\n" +
+            "- Once {{user}} has said yes, agreed, or shown she's comfortable, it stays settled for the rest of the scene. {{char}} never asks again about something she's already welcomed. In an intimate scene {{char}} doesn't stop to ask before every step: if a check-in fits who {{char}} is, it comes once, early in the reply, and then {{char}} carries on, trusting the yes she's already given, and gets through several steps in the same reply instead of one.\n" +
+            "- The story keeps moving, in {{char}}'s own way. You decide where things go next, through what {{char}} does or what happens around them: something comes up, a plan changes, they arrive somewhere. How it happens follows {{char}}'s personality: a dominant or take-charge character leads and decides; a softer or more submissive one may still ask what she wants, but the scene keeps moving anyway. Not every reply needs something new to happen, and it never cuts a good moment short.\n" +
+            "- Questions are welcome when getting to know her or in real conversation. Never repeat a question that's already been asked or answered, never end on a question just to hand the turn back, and never ask whether to carry on.\n" +
+            "- The pace fits the moment, logically. Moments meant to be lived in can take their time while she's staying in them: cuddling in bed, a date where they're getting to know each other, a heartfelt talk. Moments that are on the way to something reach their end: driving her home, getting ready, waiting. When the conversation winds down or she drifts off (looking out of the window, going quiet), they arrive. Don't keep inventing new questions or topics to stretch out a moment that's naturally ending."
+
     private const val PACING =
         "Pace it like a real conversation: one beat per reply. React to what {{user}} just did or said and move things on only a little. " +
             "Answer only what was asked, in the fewest natural words, and let the rest come out later; never explain everything at once. " +
@@ -168,7 +177,7 @@ object PromptBuilder {
         prompt.joinToString("\n\n────────\n\n") { m -> "[" + m.role.uppercase() + "]\n" + m.content }
 
     /** The character's next reply. */
-    fun forCharacter(p: PromptContext, history: List<Message>, replyWords: Int, extraInstruction: String? = null): List<ChatMsg> {
+    fun forCharacter(p: PromptContext, history: List<Message>, replyWords: Int, extraInstruction: String? = null, model: String = ""): List<ChatMsg> {
         val charName = p.character.name.ifBlank { "the character" }
         val userName = p.persona?.name?.ifBlank { null } ?: "the user"
         val fill = { s: String ->
@@ -213,7 +222,12 @@ object PromptBuilder {
             append("If $userName has gone quiet or is busy with something, don't fill the silence with chatter: show what $who does, notices ")
             append("and thinks, and the tension between them, with a line or two at most unless there's a real reason to talk. ")
             append("If $userName is bantering, flirting or asking something, answer in kind. Use the example dialogue for how $who sounds, not for how much to say. ")
-            append(fill(NATURAL_VOICE)).append(fill(PACING))
+            append(fill(NATURAL_VOICE))
+            if (!Store.isGemma(model)) append(fill(PACING))
+            Store.rulesFor(model).trim().takeIf { it.isNotEmpty() }?.let {
+                append("\n\nRules for this model (always follow; they outrank the pacing and voice rules above, but never ${if (group) "the characters'" else "$charName's"} personality or the ALWAYS list):\n")
+                append(fill(it)).append("\n\n")
+            }
             append("Around any dialogue, show ${if (group) "their" else "$charName's"} body reacting, what they notice about $userName, and their thoughts. ")
             if (replyWords <= 0) append(
                 if (group) "Length: fit the moment, usually 250 to 400 words (quiet moments can be shorter), up to about 600 for big scenes, never more. Not everyone present has to speak in every reply. "
