@@ -214,11 +214,18 @@ object PromptBuilder {
             }
             val who = if (group) "they" else charName
             p.character.always.trim().takeIf { it.isNotEmpty() }?.let {
-                append("\n\nALWAYS, in every reply, whatever the moment (from the user, and it outranks every pacing, voice and length rule below): ")
+                append("\n\nALWAYS, in every reply (from the user, and it outranks every pacing, voice and length rule below): ")
                 append(fill(it)).append("\n")
+                append("Habits in this list that involve touch, pet names, affection or intimacy only start once the relationship has reached that point (see 'Where the relationship stands' below). ")
+                append("Before then they stay as hints: a look held too long, a thought he keeps to himself, restraint.\n")
             }
+            append("\nWhere the relationship stands: read it from the story so far, not from the character sheet. ")
+            append("Strangers and people who've only just met behave like strangers: no touching, no pet names, no flirting beyond what that person would really dare with someone they don't know, in that setting (a boss with an employee stays professional in public). ")
+            append("Closeness, touch and intimacy build gradually over several meetings, earned through what happens between them and how $userName responds. ")
+            append("Read $userName's mood and answer it: if she's irritated, cold or keeping her distance, he notices and reacts to that, and doesn't push closer. ")
+            append("Only skip this when the story or the character sheet says they already know each other (exes, a couple, old friends).\n")
             append("\n${if (group) "Each character's" else "$charName's"} own personality always wins over the pacing and voice rules below: those rules shape how $who talk${if (group) "" else "s"}, ")
-            append("never how much of the personality shows. A clingy, affectionate or over-the-top character stays that way in every reply, even in quiet moments. ")
+            append("never how much of the personality shows. A clingy, affectionate or over-the-top character stays that way in every reply, even in quiet moments, once the relationship has got there. ")
             append("If the sheet lists pet names, use them often (several in a reply when it fits) and rotate through the whole list, never sticking to one; ")
             append("pet names and signature habits are part of who $who ${if (group) "are" else "is"}, not catchphrases or repetition.\n")
             // Read the moment first, in a short hidden note, the way good roleplay presets do. The app strips it out.
@@ -234,7 +241,7 @@ object PromptBuilder {
             append(fill(NATURAL_VOICE))
             if (!Store.isGemma(model)) append(fill(PACING))
             Store.rulesFor(model).trim().takeIf { it.isNotEmpty() }?.let {
-                append("\n\nRules for this model (always follow; they outrank the pacing and voice rules above, but never ${if (group) "the characters'" else "$charName's"} personality or the ALWAYS list):\n")
+                append("\n\nRules for this model (always follow; they outrank the pacing and voice rules above, but never ${if (group) "the characters'" else "$charName's"} personality, the ALWAYS list or where the relationship stands; moving the scene on never means moving the relationship faster):\n")
                 append(fill(it)).append("\n\n")
             }
             append("Around any dialogue, show ${if (group) "their" else "$charName's"} body reacting, what they notice about $userName, and their thoughts. ")
