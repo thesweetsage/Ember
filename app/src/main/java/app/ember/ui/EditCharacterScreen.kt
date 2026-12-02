@@ -216,7 +216,7 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
                     else "What he does in every reply, e.g. clingy, always touching and kissing her, pet names: my sweet baby, my gorgeous thing",
                 minLines = 2, maxLines = 5)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Filled from Personality automatically. Repeated before every reply, ahead of Ember's pacing rules.",
+                Text("Filled from Personality automatically. Sent before every reply as key things to remember, used when the moment and the relationship fit.",
                     fontSize = 12.sp, color = EmberColors.Dim, modifier = Modifier.weight(1f))
                 TextButton(
                     enabled = !fillingAlways && (personality.isNotBlank() || members.any { it.about.isNotBlank() }),

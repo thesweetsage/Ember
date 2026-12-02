@@ -54,8 +54,8 @@ object AlwaysFill {
         return listOf(
             ChatMsg(
                 "system",
-                "You read a character sheet for a private, fictional roleplay between adults and pull out what must show up in EVERY reply " +
-                    "the character writes: how they show affection and touch, their pet names for her (copy every one exactly as written), " +
+                "You read a character sheet for a private, fictional roleplay between adults and pull out the key things the writer must never forget " +
+                    "about how the character is with her: how they show affection and touch, their pet names for her (copy every one exactly as written), " +
                     "how they talk, signature habits, and how they treat her. Only what the sheet says; never invent or soften anything. " +
                     (if (group) "Start each bullet with the character's name, like \"- Jace: ...\". " else "") +
                     "Reply with 4 to 10 short bullet points, each starting with \"- \", and nothing else.",

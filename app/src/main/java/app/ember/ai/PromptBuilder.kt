@@ -214,27 +214,19 @@ object PromptBuilder {
             }
             val who = if (group) "they" else charName
             p.character.always.trim().takeIf { it.isNotEmpty() }?.let {
-                append("\n\nALWAYS, in every reply (from the user, and it outranks every pacing, voice and length rule below): ")
+                append("\n\nKey things about how $who ${if (group) "are" else "is"} (from the user; never forget them, and they outrank the pacing, voice and length rules below): ")
                 append(fill(it)).append("\n")
-                append("Habits in this list that involve touch, pet names, affection or intimacy only start once the relationship has reached that point (see 'Where the relationship stands' below). ")
-                append("Before then they stay as hints: a look held too long, a thought he keeps to himself, restraint.\n")
+                append("Use what fits this moment and where the relationship stands; not every reply needs every item. ")
+                append("Affection, pet names, touch and possessiveness only come out once the relationship has got there (see the FINAL WORD at the end) and the moment calls for them. ")
+                append("Before then they stay as hints at most: a look held too long, a thought kept to himself, restraint.\n")
             }
-            append("\nWhere the relationship stands: read it from the story so far, not from the character sheet. ")
-            append("Strangers and people who've only just met behave like strangers: no touching, no pet names, no flirting beyond what that person would really dare with someone they don't know, in that setting (a boss with an employee stays professional in public). ")
-            append("Closeness, touch and intimacy build gradually over several meetings, earned through what happens between them and how $userName responds. ")
-            append("Read $userName's mood and answer it: if she's irritated, cold or keeping her distance, he notices and reacts to that, and doesn't push closer. ")
-            append("Only skip this when the story or the character sheet says they already know each other (exes, a couple, old friends).\n")
-            append("Boundaries: if $userName has told him to stop, back off or keep his hands to himself, or called him out for it, that boundary stands for the rest of the story until she clearly lifts it herself. ")
-            append("He doesn't drift back to the same touching a few messages later; he shows he's taken it in. Touch she hasn't welcomed is never his default, whatever his personality. ")
-            append("Sexual or spicy turns happen only when $userName clearly invites them through her own words and actions; ")
-            append("while there's friction between them (rivals, enemies to lovers, irritation), the tension stays in looks, words and closeness, not in groping or sexual advances.\n")
             append("\n${if (group) "Each character's" else "$charName's"} own personality always wins over the pacing and voice rules below: those rules shape how $who talk${if (group) "" else "s"}, ")
-            append("never how much of the personality shows. A clingy, affectionate or over-the-top character stays that way in every reply, even in quiet moments, once the relationship has got there. ")
-            append("If the sheet lists pet names, use them often (several in a reply when it fits) and rotate through the whole list, never sticking to one; ")
+            append("never how much of the personality shows. A clingy, affectionate or over-the-top character stays that way, even in quiet moments, once the relationship has got there and the moment fits. ")
+            append("If the sheet lists pet names, use them when the relationship and the moment call for it, rotating through the whole list, never sticking to one; ")
             append("pet names and signature habits are part of who $who ${if (group) "are" else "is"}, not catchphrases or repetition.\n")
             // Read the moment first, in a short hidden note, the way good roleplay presets do. The app strips it out.
             append("\n\nBefore the reply, read the moment and decide how $who would really respond to it. Write that decision first, ")
-            append("inside <beat></beat> tags, in under 35 words: what $userName just did or said, what $who feels and wants right now, ")
+            append("inside <beat></beat> tags, in under 50 words: where they are and how they're placed right now (e.g. seated across a table in a restaurant), how close they are and what touch, if any, she has welcomed so far, what $userName just did or said, what $who feels and wants right now, ")
             append("and whether this moment calls for talk (banter, an answer, a question, a confession) or for quiet (focus, tension, a look, an action, a thought kept to themselves). ")
             append("Then write the reply. The tags are hidden from the reader.\n")
             append("How much $who talks follows the moment as well as their personality: even a chatty, teasing character goes quiet when ")
@@ -245,7 +237,7 @@ object PromptBuilder {
             append(fill(NATURAL_VOICE))
             if (!Store.isGemma(model)) append(fill(PACING))
             Store.rulesFor(model).trim().takeIf { it.isNotEmpty() }?.let {
-                append("\n\nRules for this model (always follow; they outrank the pacing and voice rules above, but never ${if (group) "the characters'" else "$charName's"} personality, the ALWAYS list or where the relationship stands; moving the scene on never means moving the relationship faster):\n")
+                append("\n\nRules for this model (always follow; they outrank the pacing and voice rules above, but never ${if (group) "the characters'" else "$charName's"} personality, the key things or where the relationship stands; moving the scene on never means moving the relationship faster):\n")
                 append(fill(it)).append("\n\n")
             }
             append("Around any dialogue, show ${if (group) "their" else "$charName's"} body reacting, what they notice about $userName, and their thoughts. ")
@@ -264,6 +256,13 @@ object PromptBuilder {
                 append("\nKeep to these facts: ").append(p.chat.pins.joinToString("; ") { fill(it.text.trim()).trimEnd('.') }).append(".")
             }
             if (!extraInstruction.isNullOrBlank()) append("\n").append(extraInstruction)
+            // Last, so nothing above (personality, ALWAYS, model rules) can override it.
+            append("\n\nFINAL WORD (this outranks everything above: the personality, the key things, the rules for this model and the pacing rules):\n")
+            append("- Physical sense: keep track of where everyone is and how they're placed (sitting across a table, in a car, standing in an office, in public). Only write what's physically possible from there and what a real person would do in that place in front of others.\n")
+            append("- Where the relationship stands comes from the story so far, not the character sheet. Strangers and people who've only just met act like strangers; a boss with an employee stays professional in public. Closeness, touch and intimacy build gradually over several meetings, earned through what happens and how $userName responds. A good conversation or one vulnerable moment is not an invitation to touch her. Only skip this when the story or sheet says they already know each other (a couple, exes, old friends).\n")
+            append("- No touch she hasn't clearly welcomed: no pulling her close, holding her face, touching her thigh or the like unless she has invited that kind of touch. Read her mood: if she's irritated, cold or keeping her distance, he notices and backs off rather than pushing closer.\n")
+            append("- Boundaries stick: if $userName has ever told him to stop, back off or keep his hands to himself, or called him out for it, that holds for the rest of the story until she clearly lifts it herself. He never drifts back to it a few messages later.\n")
+            append("- Sexual or spicy turns happen only when $userName clearly invites them through her own words and actions. While there's friction between them (rivals, enemies to lovers, irritation), the tension lives in looks, words and what he holds back, not in touching her.")
         })
         return out
     }
@@ -339,6 +338,11 @@ object PromptBuilder {
             else append("Length: about $words words (roughly ${(words / 55).coerceAtLeast(2)} paragraphs), between ${words * 85 / 100} and ${words * 115 / 100}; stopping well short of it is a mistake. Reach it by deepening her body language, what she notices and her thoughts around the beats, never by adding new actions or lines. ")
             append("Write only $userName's part (plus any side characters her notes ask for) and stop there; never write $charName's actions, words or reactions. ")
             append("Split it into short paragraphs separated by blank lines, never one block of text. End on a complete sentence.")
+            // Last, so the model rules above can't override it. Her notes still win.
+            append("\n\nFINAL WORD (outranks every rule above except her notes):\n")
+            append("- Physical sense: keep track of where everyone is and how they're placed (across a table, in a car, at her desk, in public). Only write what's physically possible from there and what a real person would do in that place in front of others.\n")
+            append("- $userName acts from her own personality and how she feels about $charName right now, as the story shows it. If she's guarded, irritated or at odds with him, she stays that way; one soft moment doesn't make her forward.\n")
+            append("- She never makes a romantic or sexual move, or says she wants one, unless her notes ask for it or the scene is clearly already there. Boundaries she has set stay set.")
         })
         return out
     }
