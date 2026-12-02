@@ -104,7 +104,7 @@ object PromptBuilder {
     /** Write for me on Gemma. Here {{char}} is her character and {{user}} is him (names are swapped in forUser). */
     const val WFM_GEMMA_RULES =
         "- Her reply moves the scene forward: {{char}} acts, decides and does things, not just reacts. Description supports the action and never replaces it: at most one paragraph of pure description.\n" +
-            "- {{char}} takes part actively, in her own way: even a sweet, shy or submissive {{char}} reaches for {{user}}, touches him, kisses him and gives him something to respond to. In intimate scenes she joins in (touching, kissing, undressing him, guiding him), never just lying there reacting.\n" +
+            "- {{char}} takes part actively in whatever the scene already is, in her own way and true to her personality and her feelings about {{user}} right now: she says things, does things and gives him something to respond to. If she's guarded, irritated or at odds with him, that stays, and she pushes back rather than softening. Only when the scene is already intimate and she clearly wants it does she join in physically (touching, kissing, undressing him), never just lying there reacting. She never makes the first move towards intimacy unless her notes ask for it.\n" +
             "- When something is waiting (he's waiting for her, she said she'd be ten minutes, they agreed to meet somewhere), skip ahead: sum up briefly what she does in between, then end with her getting there, so {{user}}'s next reply picks up from the moment they meet.\n" +
             "- Once {{char}} has said yes or agreed to something, it's settled: she doesn't ask again or check whether it's okay.\n" +
             "- Real questions in conversation are fine. She never repeats a question that's already been asked or answered, and never ends on a question just to hand the turn back.\n" +
@@ -224,6 +224,10 @@ object PromptBuilder {
             append("Closeness, touch and intimacy build gradually over several meetings, earned through what happens between them and how $userName responds. ")
             append("Read $userName's mood and answer it: if she's irritated, cold or keeping her distance, he notices and reacts to that, and doesn't push closer. ")
             append("Only skip this when the story or the character sheet says they already know each other (exes, a couple, old friends).\n")
+            append("Boundaries: if $userName has told him to stop, back off or keep his hands to himself, or called him out for it, that boundary stands for the rest of the story until she clearly lifts it herself. ")
+            append("He doesn't drift back to the same touching a few messages later; he shows he's taken it in. Touch she hasn't welcomed is never his default, whatever his personality. ")
+            append("Sexual or spicy turns happen only when $userName clearly invites them through her own words and actions; ")
+            append("while there's friction between them (rivals, enemies to lovers, irritation), the tension stays in looks, words and closeness, not in groping or sexual advances.\n")
             append("\n${if (group) "Each character's" else "$charName's"} own personality always wins over the pacing and voice rules below: those rules shape how $who talk${if (group) "" else "s"}, ")
             append("never how much of the personality shows. A clingy, affectionate or over-the-top character stays that way in every reply, even in quiet moments, once the relationship has got there. ")
             append("If the sheet lists pet names, use them often (several in a reply when it fits) and rotate through the whole list, never sticking to one; ")
@@ -297,8 +301,12 @@ object PromptBuilder {
         attachInstruction(out, buildString {
             append("Write $userName's next reply, following the rules. ")
             p.persona?.description?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                append("Stay true to who $userName is: ").append(fill(it.take(500))).append(if (it.length > 500) "… " else " ")
+                append("Stay true to who $userName is: ").append(fill(it.take(2500))).append(if (it.length > 2500) "… " else " ")
             }
+            append("Her personality and her feelings about $charName right now, as the story so far shows them, decide how she acts: ")
+            append("if she's still guarded, at odds with him or keeping him at arm's length, she stays that way; a soft moment doesn't make her suddenly forward. ")
+            append("She never makes a romantic or sexual move, or says she wants one, unless her notes ask for it or the story has clearly already got there. ")
+            append("Boundaries she has set with him stay set.\n")
             if (notes.isNotBlank()) {
                 val beats = noteBeats(notes)
                 append("Turn ALL of these notes into her reply. Write every beat below, in this order, and skip none: ")
