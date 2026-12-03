@@ -130,6 +130,7 @@ object Json {
         .put("id", b.id).put("updatedAt", b.updatedAt).put("tags", JSONArray(b.tags))
         .put("messages", arr(b.messages) { JSONObject().put("fromUser", it.fromUser).put("text", it.text) })
         .put("draft", JSONObject().apply { b.draft.forEach { (k, v) -> put(k, v) } })
+        .apply { b.several?.let { put("several", it) } }
 
     fun build(o: JSONObject): BuildSession {
         val d = o.optJSONObject("draft")
@@ -138,6 +139,7 @@ object Json {
             id = o.str("id"),
             messages = o.objects("messages") { BuildMsg(it.optBoolean("fromUser"), it.str("text")) },
             draft = draft, tags = o.strings("tags"), updatedAt = o.optLong("updatedAt", 0L),
+            several = if (o.has("several")) o.optBoolean("several") else null,
         )
     }
 

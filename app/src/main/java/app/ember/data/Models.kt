@@ -102,6 +102,8 @@ data class BuildSession(
     val draft: Map<String, String> = emptyMap(),
     val tags: List<String> = emptyList(),
     val updatedAt: Long = System.currentTimeMillis(),
+    /** One character (false) or several (true); null = decided from her first request and tags. */
+    val several: Boolean? = null,
 ) {
     val title: String
         get() = draft["Name"]?.lines()?.firstOrNull()?.trim()?.trim('*', '"')?.ifBlank { null }

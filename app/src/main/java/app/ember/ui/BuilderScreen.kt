@@ -82,6 +82,8 @@ class BuilderViewModel : ViewModel() {
     var draft by mutableStateOf(mapOf<String, String>())
         private set
     var tags by mutableStateOf(listOf<String>())
+    /** Her choice on the One character / Several characters switch; null = decided automatically. */
+    var several by mutableStateOf<Boolean?>(null)
         private set
     var sessionId: String = newId()
         private set
@@ -93,7 +95,7 @@ class BuilderViewModel : ViewModel() {
 
     private fun persist() {
         if (discarded || messages.none { it.fromUser }) return
-        Store.saveBuild(BuildSession(sessionId, messages.filter { it.text.isNotBlank() }, draft, tags))
+        Store.saveBuild(BuildSession(sessionId, messages.filter { it.text.isNotBlank() }, draft, tags, several = several))
     }
 
     fun updateTags(list: List<String>) { tags = list; persist() }
@@ -104,7 +106,7 @@ class BuilderViewModel : ViewModel() {
         if (started) return
         started = true
         Store.build(buildId)?.let { b ->
-            sessionId = b.id; messages = b.messages; draft = b.draft; tags = b.tags
+            sessionId = b.id; messages = b.messages; draft = b.draft; tags = b.tags; several = b.several
             return
         }
         if (seed != null) {
@@ -123,9 +125,7 @@ class BuilderViewModel : ViewModel() {
         persist()
         val persona = Store.persona(Store.settings.defaultPersonaId)
         val prompt = buildList {
-            val group = tags.any { app.ember.data.Tags.name(it).lowercase() in setOf("poly", "reverse harem", "why choose", "group", "polyamory") } ||
-                messages.any { it.fromUser && app.ember.data.GROUP_WORDS.containsMatchIn(it.text) }
-            add(ChatMsg("system", CreativePrompts.builderSystem(persona, group)))
+            add(ChatMsg("system", CreativePrompts.builderSystem(persona, groupBuild)))
             if (tags.isNotEmpty()) add(ChatMsg("system", "Tags she has picked so far: ${Tags.describe(tags)}"))
             messages.forEach { add(ChatMsg(if (it.fromUser) "user" else "assistant", it.text)) }
         }
@@ -158,10 +158,13 @@ class BuilderViewModel : ViewModel() {
             .map { it.substringAfter(':').trim() }.distinct()
 
     /** Building several characters in one card (asked for in words or tags, or sheets already written). */
+    // Only her first request counts: later messages describing one man's life ("his band", "his brothers") never make it a group.
     val groupBuild: Boolean
-        get() = draft.keys.any { it.startsWith("Member:") } ||
+        get() = several ?: (draft.keys.any { it.startsWith("Member:") } ||
             tags.any { app.ember.data.Tags.name(it).lowercase() in setOf("poly", "reverse harem", "why choose", "group", "polyamory") } ||
-            messages.any { it.fromUser && app.ember.data.GROUP_WORDS.containsMatchIn(it.text) }
+            messages.firstOrNull { it.fromUser }?.text?.substringBefore("Tags:")?.let { app.ember.data.GROUP_WORDS.containsMatchIn(it) } == true)
+
+    fun setSeveral(on: Boolean) { several = on; persist() }
 
     fun accept(section: String, text: String) {
         if (section.equals("Tags", ignoreCase = true)) {
@@ -177,10 +180,8 @@ class BuilderViewModel : ViewModel() {
     fun toCharacter(): Character {
         // Group cards come back with one "### Name" section per member: those become member sheets.
         // Only when she actually asked for a group: one man's sheet also has headings, and those are not people.
-        val wantsGroup = tags.any { app.ember.data.Tags.name(it).lowercase() in setOf("poly", "reverse harem", "why choose", "group", "polyamory") } ||
-            messages.any { it.fromUser && app.ember.data.GROUP_WORDS.containsMatchIn(it.text) }
-        // Also when the AI clearly wrote one "### Name" part per person (sheet headings are never taken as names).
-        val split = app.ember.data.splitMembers(draft["Personality"].orEmpty())?.takeIf { wantsGroup || it.second.size >= 2 }
+        // Only for a group build: a solo sheet keeps all its headings in Personality.
+        val split = if (groupBuild) app.ember.data.splitMembers(draft["Personality"].orEmpty()) else null
         return toCharacter(split)
     }
 
@@ -194,13 +195,13 @@ class BuilderViewModel : ViewModel() {
                 background = draft["MemberB: $who"] ?: whole?.second.orEmpty(),
             )
         }
-        val members = sheets.ifEmpty { split?.second.orEmpty() }
+        val members = if (groupBuild) sheets.ifEmpty { split?.second.orEmpty() } else emptyList()
         return Character(
         members = members,
-        group = if (members.size > 1) true else null,
+        group = groupBuild && members.size > 1 || (groupBuild && members.isEmpty() && several == true),
         name = draft["Name"]?.lines()?.firstOrNull()?.trim()?.trim('*', '"')?.take(60).orEmpty(),
         description = draft["Short description"].orEmpty(),
-        personality = if (sheets.isNotEmpty()) draft["Personality"].orEmpty() else split?.first ?: draft["Personality"].orEmpty(),
+        personality = if (members.isNotEmpty() && sheets.isNotEmpty()) draft["Personality"].orEmpty() else split?.first ?: draft["Personality"].orEmpty(),
         background = draft["Background"].orEmpty(),
         openings = listOf(draft["Opening message"].orEmpty()),
         example = draft["Example dialogue"].orEmpty(),
@@ -257,6 +258,12 @@ fun BuilderScreen(buildId: String?, onBack: () -> Unit, openEditor: () -> Unit) 
                     if (people.isEmpty()) "Characters" else "Characters: " + people.joinToString(", "),
                     "How they are together", "Their world", "Example dialogue", "Opening message", "Tags",
                 ) else CreativePrompts.SECTIONS
+                item {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(14.dp)).background(EmberColors.Field)
+                            .clickable { vm.setSeveral(!vm.groupBuild) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) { Text(if (vm.groupBuild) "Several characters ⇄" else "One character ⇄", fontSize = 12.sp, color = Color.White) }
+                }
                 items(steps) { s ->
                     val done = when {
                         s.startsWith("Characters") -> people.size >= 2
@@ -496,11 +503,13 @@ private fun SectionCard(
     ) {
         Text(title.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EmberColors.RedSoft, letterSpacing = 1.sp)
         Spacer(Modifier.height(6.dp))
-        Text(formatStory(text), fontSize = 15.sp, lineHeight = 22.sp)
+        androidx.compose.foundation.text.selection.SelectionContainer {
+            Text(formatStory(text), fontSize = 15.sp, lineHeight = 22.sp)
+        }
         if (!streaming) {
             Spacer(Modifier.height(6.dp))
-            TextButton(onClick = onUse, enabled = !accepted) {
-                Text(if (accepted) "✓ Using this" else "Use as $title", color = if (accepted) EmberColors.Muted else EmberColors.RedSoft)
+            TextButton(onClick = onUse) {
+                Text(if (accepted) "✓ Using this (tap to use again)" else "Use as $title", color = if (accepted) EmberColors.Muted else EmberColors.RedSoft)
             }
             alternatives.forEach { (label, action) ->
                 TextButton(onClick = action) { Text(label, color = EmberColors.TextSoft) }
