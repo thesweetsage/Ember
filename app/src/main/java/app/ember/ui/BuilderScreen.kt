@@ -160,9 +160,11 @@ class BuilderViewModel : ViewModel() {
     /** Building several characters in one card (asked for in words or tags, or sheets already written). */
     // Only her first request counts: later messages describing one man's life ("his band", "his brothers") never make it a group.
     val groupBuild: Boolean
-        get() = several ?: (draft.keys.any { it.startsWith("Member:") } ||
+        get() = several ?: (people.size >= 2 ||
             tags.any { app.ember.data.Tags.name(it).lowercase() in setOf("poly", "reverse harem", "why choose", "group", "polyamory") } ||
-            messages.firstOrNull { it.fromUser }?.text?.substringBefore("Tags:")?.let { app.ember.data.GROUP_WORDS.containsMatchIn(it) } == true)
+            messages.firstOrNull { it.fromUser }?.text?.let { first ->
+                !first.startsWith("I want to build a character from this concept") && app.ember.data.GROUP_WORDS.containsMatchIn(first)
+            } == true)
 
     fun setSeveral(on: Boolean) { several = on; persist() }
 
@@ -195,14 +197,20 @@ class BuilderViewModel : ViewModel() {
                 background = draft["MemberB: $who"] ?: whole?.second.orEmpty(),
             )
         }
-        val members = if (groupBuild) sheets.ifEmpty { split?.second.orEmpty() } else emptyList()
+        val members = if (groupBuild && sheets.size >= 2) sheets else if (groupBuild) split?.second.orEmpty() else emptyList()
+        val solo = sheets.singleOrNull().takeIf { members.isEmpty() }
         return Character(
         members = members,
         group = groupBuild && members.size > 1 || (groupBuild && members.isEmpty() && several == true),
         name = draft["Name"]?.lines()?.firstOrNull()?.trim()?.trim('*', '"')?.take(60).orEmpty(),
         description = draft["Short description"].orEmpty(),
-        personality = if (members.isNotEmpty() && sheets.isNotEmpty()) draft["Personality"].orEmpty() else split?.first ?: draft["Personality"].orEmpty(),
-        background = draft["Background"].orEmpty(),
+        personality = when {
+            solo != null -> listOf(solo.about, draft["Personality"].orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
+            members.isNotEmpty() && sheets.isNotEmpty() -> draft["Personality"].orEmpty()
+            else -> split?.first ?: draft["Personality"].orEmpty()
+        },
+        background = if (solo != null) listOf(solo.background, draft["Background"].orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
+            else draft["Background"].orEmpty(),
         openings = listOf(draft["Opening message"].orEmpty()),
         example = draft["Example dialogue"].orEmpty(),
         tags = tags,
