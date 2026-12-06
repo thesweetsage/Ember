@@ -373,9 +373,9 @@ fun SettingsScreen(onBack: () -> Unit, openPersonas: () -> Unit, openCosts: () -
             Text("Sync with Google Drive", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             Text(
                 if (syncOn) "On. Opening Ember loads the newest copy from your Drive; leaving Ember saves to it. The newest copy wins. " +
-                    "API keys stay on each device."
+                    "Your API keys travel with it, so keep that file private."
                 else "Keep your phone and tablet the same. On the first device, tap Create and save the file in Google Drive. " +
-                    "On the other, tap Use existing and pick that same file. API keys stay on each device, so add them there once.",
+                    "On the other, tap Use existing and pick that same file. Your API keys travel with it, so keep that file private.",
                 fontSize = 13.sp, color = EmberColors.Muted,
             )
             if (!syncOn) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

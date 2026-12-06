@@ -195,7 +195,8 @@ fun LibraryScreen(
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                    // Phone: 3 across. Tablet / DeX: as many as fit (about 6 to 8 held sideways).
+                    columns = if (androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600) GridCells.Adaptive(150.dp) else GridCells.Fixed(3),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                     contentPadding = PaddingValues(bottom = 16.dp),

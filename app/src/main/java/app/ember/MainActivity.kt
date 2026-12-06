@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -104,7 +105,18 @@ class MainActivity : FragmentActivity() {
         ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
         setContent {
             EmberTheme {
-                Box(Modifier.fillMaxSize().background(EmberColors.Bg)) {
+              // Tablet: text and buttons a bit bigger, easier to read from the walking pad.
+              val d = androidx.compose.ui.platform.LocalDensity.current
+              val tablet = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
+              androidx.compose.runtime.CompositionLocalProvider(
+                  androidx.compose.ui.platform.LocalDensity provides if (tablet) androidx.compose.ui.unit.Density(d.density * 1.12f, d.fontScale * 1.08f) else d,
+              ) {
+                // Tablet / DeX (PC mode): keep the whole app clear of the taskbar, status bar and keyboard,
+                // so nothing (like the reply box) sits behind the bar at the bottom.
+                Box(
+                    Modifier.fillMaxSize().background(EmberColors.Bg)
+                        .then(if (tablet) Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing) else Modifier)
+                ) {
                     val nav = rememberNavController()
                     val idArg = listOf(navArgument("id") { type = NavType.StringType })
                     fun tab(route: String) = nav.navigate(route) { popUpTo("library"); launchSingleTop = true }
@@ -220,6 +232,7 @@ class MainActivity : FragmentActivity() {
                     }
                     if (locked) LockScreen(this@MainActivity) { locked = false }
                 }
+              }
             }
         }
     }

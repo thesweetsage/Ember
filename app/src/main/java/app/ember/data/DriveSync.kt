@@ -20,6 +20,8 @@ object DriveSync {
     private const val DEVICE = "sync_device"
 
     var status by mutableStateOf<String?>(null)
+    /** API keys from the last Drive copy read (she asked for them to travel with the sync file). */
+    private var lastKeys: JSONObject? = null
     private val lock = Any()
 
     val uri: Uri? get() = Store.localPref(URI)?.let { Uri.parse(it) }
@@ -51,6 +53,7 @@ object DriveSync {
                 val e = zip.nextEntry ?: return null
                 if (e.name != "sync.json") return null
                 val o = JSONObject(zip.readBytes().decodeToString())
+                lastKeys = o.optJSONObject("keys")
                 o.optLong("savedAt") to o.optString("device")
             }
         }
@@ -66,7 +69,13 @@ object DriveSync {
             val (savedAt, from) = remoteStamp(context, u) ?: return false.also { status = "Drive copy is empty; it will be filled when you leave Ember." }
             val local = maxOf(Store.lastLocalChange(), syncedAt)
             if (!force && (from == device || savedAt <= local)) { status = "Up to date."; return false }
+            val keys = lastKeys
             Store.importFrom(context, u)
+            keys?.let { k ->
+                k.optString("api").takeIf { it.isNotBlank() }?.let { Store.setApiKey(it) }
+                k.optString("backup").takeIf { it.isNotBlank() }?.let { Store.setBackupKey(it) }
+                k.optString("voice").takeIf { it.isNotBlank() }?.let { Store.setVoiceKey(it) }
+            }
             Store.setLocalPref(SYNCED_AT, System.currentTimeMillis().toString())
             status = "Loaded the newest copy from Drive."
             true
@@ -82,7 +91,8 @@ object DriveSync {
         try {
             if (!force && Store.lastLocalChange() <= syncedAt) return
             val now = System.currentTimeMillis()
-            Store.exportTo(context, u, "sync.json" to JSONObject().put("savedAt", now).put("device", device).toString())
+            Store.exportTo(context, u, "sync.json" to JSONObject().put("savedAt", now).put("device", device)
+                .put("keys", JSONObject().put("api", Store.apiKey()).put("backup", Store.backupKey()).put("voice", Store.voiceKey())).toString())
             Store.setLocalPref(SYNCED_AT, now.toString())
             status = "Saved to Drive."
         } catch (e: Exception) {

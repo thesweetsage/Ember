@@ -510,7 +510,7 @@ private fun MessageItem(m: Message, isLast: Boolean, streaming: Boolean, vm: Cha
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.fromUser) Alignment.End else Alignment.Start) {
         Box {
             Box(
-                Modifier.widthIn(max = (screenW * if (m.fromUser) 0.72f else 0.78f).dp)
+                Modifier.widthIn(max = (screenW * if (m.fromUser) 0.70f else 0.80f).dp)
                     .clip(if (m.fromUser) RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp) else RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp))
                     .background(if (m.fromUser) pal.user else pal.bubble)
                     .combinedClickable(onClick = {}, onLongClick = { if (!busy) menu = true })
