@@ -14,6 +14,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -115,7 +117,7 @@ class MainActivity : FragmentActivity() {
                 // so nothing (like the reply box) sits behind the bar at the bottom.
                 Box(
                     Modifier.fillMaxSize().background(EmberColors.Bg)
-                        .then(if (tablet) Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing) else Modifier)
+                        .then(if (tablet) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier)
                 ) {
                     val nav = rememberNavController()
                     val idArg = listOf(navArgument("id") { type = NavType.StringType })
