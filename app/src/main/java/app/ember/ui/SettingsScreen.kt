@@ -115,6 +115,24 @@ fun SettingsScreen(onBack: () -> Unit, openPersonas: () -> Unit, openCosts: () -
             } catch (e: Exception) { "Backup failed: ${e.message}" }
         }
     }
+    var syncOn by remember { mutableStateOf(app.ember.data.DriveSync.on) }
+    val restart: () -> Unit = { (context as? app.ember.MainActivity)?.restartAfterSync() }
+    // First device: make the sync file in Drive and fill it now.
+    val createSync = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) scope.launch {
+            app.ember.data.DriveSync.connect(context, uri); syncOn = true
+            app.ember.data.DriveSync.status = "Saving to Drive…"
+            withContext(Dispatchers.IO) { app.ember.data.DriveSync.push(context, force = true) }
+        }
+    }
+    // Other device: pick that file and load it.
+    val openSync = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            app.ember.data.DriveSync.connect(context, uri); syncOn = true
+            app.ember.data.DriveSync.status = "Loading from Drive…"
+            if (withContext(Dispatchers.IO) { app.ember.data.DriveSync.pull(context, force = true) }) restart()
+        }
+    }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) confirmRestore = uri
     }
@@ -351,6 +369,38 @@ fun SettingsScreen(onBack: () -> Unit, openPersonas: () -> Unit, openCosts: () -
                     shape = RoundedCornerShape(24.dp)) { Text("Restore", color = EmberColors.Text) }
             }
             dataStatus?.let { Text(it, color = EmberColors.TextSoft, fontSize = 14.sp) }
+
+            Text("Sync with Google Drive", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text(
+                if (syncOn) "On. Opening Ember loads the newest copy from your Drive; leaving Ember saves to it. The newest copy wins. " +
+                    "API keys stay on each device."
+                else "Keep your phone and tablet the same. On the first device, tap Create and save the file in Google Drive. " +
+                    "On the other, tap Use existing and pick that same file. API keys stay on each device, so add them there once.",
+                fontSize = 13.sp, color = EmberColors.Muted,
+            )
+            if (!syncOn) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = { commit(); createSync.launch("Ember sync.zip") }, shape = RoundedCornerShape(24.dp)) {
+                    Text("Create", color = EmberColors.Text)
+                }
+                OutlinedButton(onClick = { openSync.launch(arrayOf("application/zip", "application/octet-stream")) }, shape = RoundedCornerShape(24.dp)) {
+                    Text("Use existing", color = EmberColors.Text)
+                }
+            } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = {
+                    commit()
+                    scope.launch {
+                        app.ember.data.DriveSync.status = "Syncing…"
+                        val loaded = withContext(Dispatchers.IO) {
+                            app.ember.data.DriveSync.pull(context).also { if (!it) app.ember.data.DriveSync.push(context) }
+                        }
+                        if (loaded) restart()
+                    }
+                }, shape = RoundedCornerShape(24.dp)) { Text("Sync now", color = EmberColors.Text) }
+                OutlinedButton(onClick = { app.ember.data.DriveSync.disconnect(context); syncOn = false }, shape = RoundedCornerShape(24.dp)) {
+                    Text("Stop syncing", color = EmberColors.Text)
+                }
+            }
+            app.ember.data.DriveSync.status?.let { Text(it, color = EmberColors.TextSoft, fontSize = 14.sp) }
 
             Button(
                 onClick = { commit(); status = "Saved." },

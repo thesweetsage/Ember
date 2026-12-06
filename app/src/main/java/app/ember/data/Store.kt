@@ -729,10 +729,12 @@ object Store {
     }
 
     /** Writes characters, chats, photos, personas, rules and settings into one zip. API keys are not included. */
-    fun exportTo(context: Context, uri: Uri) {
+    fun exportTo(context: Context, uri: Uri, header: Pair<String, String>? = null) {
         flushWrites()
-        context.contentResolver.openOutputStream(uri)!!.use { out ->
+        context.contentResolver.openOutputStream(uri, "wt")!!.use { out ->
             ZipOutputStream(out).use { zip ->
+                // Sync files start with a small stamp, so the other device can tell how new it is without unpacking everything.
+                header?.let { (name, text) -> zip.putNextEntry(ZipEntry(name)); zip.write(text.toByteArray()); zip.closeEntry() }
                 dir.walkTopDown().filter { it.isFile && !it.name.endsWith(".tmp") }.forEach { f ->
                     zip.putNextEntry(ZipEntry(f.relativeTo(dir).path))
                     f.inputStream().use { it.copyTo(zip) }
@@ -758,6 +760,7 @@ object Store {
                     target.parentFile?.mkdirs()
                     target.outputStream().use { zip.copyTo(it) }
                     if (e.name == "characters.json") sawData = true
+                    if (e.name == "sync.json") { target.delete(); continue }
                 }
             }
         }
@@ -768,6 +771,16 @@ object Store {
         imageDir = File(dir, "images").apply { mkdirs() }
         prefs.edit().apply { prefs.all.keys.filter { it.startsWith("active_") }.forEach { remove(it) } }.apply()
     }
+
+    /** Newest change to Ember's saved data on this device. */
+    fun lastLocalChange(): Long {
+        flushWrites()
+        return dir.walkTopDown().filter { it.isFile && !it.name.endsWith(".tmp") && it.name != "usage.json" }.maxOfOrNull { it.lastModified() } ?: 0L
+    }
+
+    /** Device-only settings (not synced): kept in this phone's or tablet's own preferences. */
+    fun localPref(key: String): String? = prefs.getString(key, null)
+    fun setLocalPref(key: String, value: String?) = prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
 
     /** Reloads everything from disk (call on the main thread after a restore). */
     fun reload() = load()

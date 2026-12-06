@@ -61,13 +61,31 @@ class MainActivity : FragmentActivity() {
         super.onStop()
         leftAt = System.currentTimeMillis()
         app.ember.work.Generation.appVisible = false
+        // Leaving Ember: save to the Drive sync file if anything changed.
+        if (app.ember.data.DriveSync.on) syncScope.launch { app.ember.data.DriveSync.push(applicationContext) }
     }
+
+    private val syncScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
     override fun onStart() {
         super.onStart()
         app.ember.work.Generation.appVisible = true
         // Lock again after being away for more than 30 seconds (not for quick trips to the photo picker).
         if (Store.settings.lockEnabled && leftAt > 0 && System.currentTimeMillis() - leftAt > 30_000) locked = true
+        // Opening Ember: load the Drive copy if the other device saved something newer, then reopen fresh.
+        if (app.ember.data.DriveSync.on) syncScope.launch {
+            if (app.ember.data.DriveSync.pull(applicationContext)) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { restartAfterSync() }
+        }
+    }
+
+    fun restartAfterSync() {
+        Store.reload()
+        startActivity(
+            android.content.Intent(this, MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                .putExtra("synced", true)
+        )
+        finish()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,7 +93,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         Store.init(applicationContext)
         app.ember.work.Generation.init(applicationContext)
-        locked = Store.settings.lockEnabled
+        locked = Store.settings.lockEnabled && intent?.getBooleanExtra("synced", false) != true
         openChatId = intent?.getStringExtra(EXTRA_CHAT)
         openStoryId = intent?.getStringExtra(EXTRA_STORY)
         app.ember.work.StoryWorker.schedule(applicationContext)
