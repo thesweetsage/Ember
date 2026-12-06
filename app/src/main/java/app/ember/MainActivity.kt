@@ -5,6 +5,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import app.ember.ui.CostScreen
 import app.ember.ui.LockScreen
 import androidx.activity.compose.setContent
