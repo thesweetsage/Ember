@@ -264,6 +264,15 @@ object PromptBuilder {
             append("- No touch she hasn't clearly welcomed: no pulling her close, holding her face, touching her thigh or the like unless she has invited that kind of touch. Read her mood: if she's irritated, cold or keeping her distance, he notices and backs off rather than pushing closer.\n")
             append("- Boundaries stick: if $userName has ever told him to stop, back off or keep his hands to himself, or called him out for it, that holds for the rest of the story until she clearly lifts it herself. He never drifts back to it a few messages later.\n")
             append("- Sexual or spicy turns happen only when $userName clearly invites them through her own words and actions. While there's friction between them (rivals, enemies to lovers, irritation), the tension lives in looks, words and what he holds back, not in touching her.")
+            // Stop repetition loops ("I've got you, I've got you..."): show him what he's already said lately.
+            val said = history.filter { !it.fromUser }.takeLast(4)
+                .flatMap { m -> Regex("[\"“]([^\"”]{2,120})[\"”]").findAll(m.text).map { it.groupValues[1].trim() }.toList() }
+                .filter { it.split(" ").size <= 12 }
+                .distinctBy { it.lowercase().trimEnd('.', '!', '?', ',') }
+                .takeLast(15)
+            append("\n- Vary what ${if (group) "they say" else "$charName says"}: every reply needs fresh words. Never reuse a line, phrase or reassurance from the last few replies, and never repeat the same line within a reply. ")
+            append("In intimate moments too, the words come from who ${if (group) "they are" else "he is"} and what's happening right now: what he notices about her, what he wants, teasing, praise, her name, a confession, a question, or silence.")
+            if (said.isNotEmpty()) append("\n  Lines already used recently (don't say these again, or close variations): " + said.joinToString(" / ") { "\"$it\"" })
         })
         return out
     }
