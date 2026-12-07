@@ -397,7 +397,10 @@ object PromptBuilder {
         val fill = { t: String -> t.replace("{{char}}", charName).replace("{{user}}", userName) }
         val transcript = recent.joinToString("\n\n") { (if (it.fromUser) "$userName: " else "$charName: ") + it.text.take(3000) }
         val group = p.character.isGroup
-        val newScene = direction != null && listOf("Time skip", "Next scene", "Somewhere new").any { direction.startsWith(it) }
+        // A new moment, from the direction she picked or from her own thoughts ("new moment, time skip", "the next day"...).
+        val noteMovesOn = Regex("time ?skip|new (moment|scene|day|place)|next (scene|day|morning|week)|later that|days? later|weeks? later|somewhere (else|new)|skip ahead|jump ahead",
+            RegexOption.IGNORE_CASE).containsMatchIn(note)
+        val newScene = noteMovesOn || direction != null && listOf("Time skip", "Next scene", "Somewhere new").any { direction.startsWith(it) }
         val chose = direction != null || mood != null || focus.isNotEmpty() || note.isNotBlank()
         val sys = buildString {
             append("You help steer a private, fictional interactive story between adults; dark and explicit themes are allowed. ")
@@ -418,6 +421,14 @@ object PromptBuilder {
                     "The direction is REQUIRED for all three options: every one of them must clearly be \"${direction.substringBefore(" (")}\" " +
                         "as described, not a hint of it. For a time skip, each option starts after the jump (hours, days or longer later) and " +
                         "says how much time has passed. For a next scene or somewhere new, each option starts in the new scene or place. "
+                )
+                if (note.isNotBlank()) append("Her thoughts outrank the direction and the mood whenever they clash: do what her thoughts say. ")
+                if (newScene) append(
+                    "EVERY option starts in a new moment, not the current scene: a different time and, if it fits, a different place, " +
+                        "growing naturally from the story so far. Say briefly how much time has passed or where they are now. " +
+                        (if (direction != null && !direction.startsWith("Time skip") && !direction.startsWith("Next scene") && !direction.startsWith("Somewhere new"))
+                            "\"${direction.substringBefore(" (")}\" happens inside that new moment. " else "") +
+                        "Nothing from the scene they're in right now (the same doorway, room or conversation) carries on. "
                 )
                 append("Option 1 follows her choices and thoughts as closely as possible. Option 2 goes the same way with a different take. ")
                 if (mood != null) append(
