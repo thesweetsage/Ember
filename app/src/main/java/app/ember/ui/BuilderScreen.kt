@@ -60,6 +60,7 @@ import app.ember.ai.ChatMsg
 import app.ember.ai.CreativePrompts
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.remember
 import app.ember.data.BuildMsg
 import app.ember.data.BuildSession
@@ -154,7 +155,7 @@ class BuilderViewModel : ViewModel() {
 
     /** Names of the people in a group build so far. */
     val people: List<String>
-        get() = draft.keys.filter { it.startsWith("Member:") || it.startsWith("MemberP:") || it.startsWith("MemberB:") }
+        get() = draft.keys.filter { it.startsWith("Member:") || it.startsWith("MemberP:") || it.startsWith("MemberB:") || it.startsWith("MemberN:") }
             .map { it.substringAfter(':').trim() }.distinct()
 
     /** Building several characters in one card (asked for in words or tags, or sheets already written). */
@@ -197,16 +198,20 @@ class BuilderViewModel : ViewModel() {
                 background = draft["MemberB: $who"] ?: whole?.second.orEmpty(),
             )
         }
-        val members = if (groupBuild && sheets.size >= 2) sheets else if (groupBuild) split?.second.orEmpty() else emptyList()
+        val members = when {
+            !groupBuild -> emptyList()
+            sheets.isNotEmpty() -> sheets
+            else -> split?.second.orEmpty()
+        }.let { if (groupBuild) it + List((2 - it.size).coerceAtLeast(0)) { app.ember.data.Member() } else it }
         val solo = sheets.singleOrNull().takeIf { members.isEmpty() }
         return Character(
         members = members,
-        group = groupBuild && members.size > 1 || (groupBuild && members.isEmpty() && several == true),
+        group = groupBuild,
         name = draft["Name"]?.lines()?.firstOrNull()?.trim()?.trim('*', '"')?.take(60).orEmpty(),
         description = draft["Short description"].orEmpty(),
         personality = when {
             solo != null -> listOf(solo.about, draft["Personality"].orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
-            members.isNotEmpty() && sheets.isNotEmpty() -> draft["Personality"].orEmpty()
+            groupBuild && sheets.isNotEmpty() -> draft["Personality"].orEmpty()
             else -> split?.first ?: draft["Personality"].orEmpty()
         },
         background = if (solo != null) listOf(solo.background, draft["Background"].orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
@@ -239,6 +244,35 @@ fun BuilderScreen(buildId: String?, onBack: () -> Unit, openEditor: () -> Unit) 
     // Answers picked on the latest questions, keyed "message:question".
     val picks = remember { androidx.compose.runtime.mutableStateMapOf<String, Set<String>>() }
     val own = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    // Group build: a plain Personality/Background waiting for her to say whose it is ("p"/"b" to text).
+    var assigning by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var newName by remember { mutableStateOf("") }
+    assigning?.let { (kind, text) ->
+        AlertDialog(
+            onDismissRequest = { assigning = null; newName = "" },
+            title = { Text("Which character is this for?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    vm.people.forEach { who ->
+                        OutlinedButton(onClick = { vm.accept((if (kind == "p") "MemberP: " else "MemberB: ") + who, text); assigning = null }, modifier = Modifier.fillMaxWidth()) {
+                            Text(who, color = EmberColors.Text)
+                        }
+                    }
+                    androidx.compose.material3.OutlinedTextField(
+                        value = newName, onValueChange = { newName = it }, singleLine = true,
+                        label = { Text("New character's name") }, modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = newName.isNotBlank(), onClick = {
+                    vm.accept((if (kind == "p") "MemberP: " else "MemberB: ") + newName.trim(), text); assigning = null; newName = ""
+                }) { Text("Add") }
+            },
+            dismissButton = { TextButton(onClick = { assigning = null; newName = "" }) { Text("Cancel") } },
+        )
+    }
     val listState = rememberLazyListState()
     val lastLen = vm.messages.lastOrNull()?.text?.length ?: 0
     LaunchedEffect(vm.messages.size, lastLen) {
@@ -352,7 +386,8 @@ fun BuilderScreen(buildId: String?, onBack: () -> Unit, openEditor: () -> Unit) 
                                         val who = sec.substringAfter(':').trim()
                                         val body = CreativePrompts.cleanSection(part.text)
                                         val key = (if (kind == "personality") "MemberP: " else "MemberB: ") + who
-                                        SectionCard("$who's $kind", body, streaming, accepted = vm.draft[key] == body) { vm.accept(key, body) }
+                                        SectionCard("$who's $kind", body, streaming, accepted = vm.draft[key] == body,
+                                            alternatives = listOf("Use for another character…" to { assigning = (if (kind == "personality") "p" else "b") to body })) { vm.accept(key, body) }
                                     }
                                     sec != null && (sec.startsWith("Member", true) ||
                                         (sec.equals("Personality", true) && parts.count { it.section.equals("Personality", true) } > 1)) -> {
@@ -375,24 +410,46 @@ fun BuilderScreen(buildId: String?, onBack: () -> Unit, openEditor: () -> Unit) 
                                         val clean = CreativePrompts.cleanSection(part.text)
                                         val isP = sec.equals("Personality", true)
                                         val isB = sec.equals("Background", true)
-                                        val title = when {
-                                            vm.groupBuild && isP -> "How they are together"
-                                            vm.groupBuild && isB -> "Their world and background"
-                                            else -> sec
-                                        }
-                                        // In a group, a plain Personality or Background might be about one man: let her choose where it goes.
-                                        val alt = if (vm.groupBuild && (isP || isB)) vm.people.map { who ->
-                                            val key = (if (isP) "MemberP: " else "MemberB: ") + who
-                                            "Use as $who's ${if (isP) "personality" else "background"}" to { vm.accept(key, clean) }
-                                        } else emptyList()
-                                        SectionCard(title, clean, streaming, accepted = vm.draft[sectionKey(sec)] == clean, alternatives = alt) {
+                                        val isName = sec.equals("Name", true)
+                                        if (vm.groupBuild && (isP || isB)) {
+                                            // In a group, a plain Personality or Background is almost always one character's: she picks whose.
+                                            val kind = if (isP) "personality" else "background"
+                                            val owner = vm.people.firstOrNull { vm.draft[(if (isP) "MemberP: " else "MemberB: ") + it] == clean }
+                                            val alt = vm.people.filter { it != owner }.map { who ->
+                                                "Use as $who's $kind" to { vm.accept((if (isP) "MemberP: " else "MemberB: ") + who, clean) }
+                                            } + listOf(
+                                                "Use for a new character…" to { assigning = (if (isP) "p" else "b") to clean },
+                                                (if (isP) "Use as how they are together" else "Use as their world and background") to { vm.accept(sec, clean) },
+                                            )
+                                            SectionCard(
+                                                if (owner != null) "$owner's $kind" else sec, clean, streaming,
+                                                accepted = owner != null || vm.draft[sectionKey(sec)] == clean, alternatives = alt,
+                                                useLabel = if (owner != null) null else "Choose the character…",
+                                                onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(clean)) },
+                                            ) { if (owner == null) assigning = (if (isP) "p" else "b") to clean }
+                                        } else if (vm.groupBuild && isName) {
+                                            // A character's name in a group: add them as a character, or use it as the group's name.
+                                            val nm = clean.lines().firstOrNull()?.trim()?.trim('*', '"').orEmpty()
+                                            SectionCard(
+                                                "Name", clean, streaming, accepted = vm.people.contains(nm),
+                                                alternatives = listOf("Use as the group's name" to { vm.accept("Name", clean) }),
+                                                useLabel = "Add $nm as a character",
+                                                onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(clean)) },
+                                            ) { vm.accept("MemberN: $nm", "") }
+                                        } else SectionCard(sec, clean, streaming, accepted = vm.draft[sectionKey(sec)] == clean,
+                                            onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(clean)) }) {
                                             vm.accept(sec, clean)
                                         }
                                     }
-                                    else -> if (part.text.isNotBlank()) Text(
-                                        formatStory(part.text), fontSize = 15.sp, lineHeight = 21.sp,
-                                        modifier = Modifier.widthIn(max = 340.dp).background(EmberColors.Surface, RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp)).padding(12.dp),
-                                    )
+                                    else -> if (part.text.isNotBlank()) Column {
+                                        Text(
+                                            formatStory(part.text), fontSize = 15.sp, lineHeight = 21.sp,
+                                            modifier = Modifier.widthIn(max = 340.dp).background(EmberColors.Surface, RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp)).padding(12.dp),
+                                        )
+                                        if (!streaming) TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(part.text.trim())) }) {
+                                            Text("Copy", fontSize = 12.sp, color = EmberColors.TextSoft)
+                                        }
+                                    }
                                 }
                             }
                             // Several questions (or a multi-pick): send all answers together.
@@ -503,8 +560,11 @@ private fun memberOf(section: String, text: String): Pair<String, String> {
 @Composable
 private fun SectionCard(
     title: String, text: String, streaming: Boolean, accepted: Boolean,
-    alternatives: List<Pair<String, () -> Unit>> = emptyList(), onUse: () -> Unit,
+    alternatives: List<Pair<String, () -> Unit>> = emptyList(), useLabel: String? = null,
+    onCopy: (() -> Unit)? = null, onUse: () -> Unit,
 ) {
+    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    val copy = onCopy ?: { clip.setText(androidx.compose.ui.text.AnnotatedString(text)) }
     Column(
         Modifier.fillMaxWidth().background(EmberColors.Surface, RoundedCornerShape(16.dp))
             .border(1.5.dp, if (accepted) EmberColors.Red else EmberColors.Outline, RoundedCornerShape(16.dp)).padding(14.dp),
@@ -516,8 +576,11 @@ private fun SectionCard(
         }
         if (!streaming) {
             Spacer(Modifier.height(6.dp))
-            TextButton(onClick = onUse) {
-                Text(if (accepted) "✓ Using this (tap to use again)" else "Use as $title", color = if (accepted) EmberColors.Muted else EmberColors.RedSoft)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onUse, modifier = Modifier.weight(1f, fill = false)) {
+                    Text(useLabel ?: if (accepted) "✓ Using this (tap to use again)" else "Use as $title", color = if (accepted && useLabel == null) EmberColors.Muted else EmberColors.RedSoft)
+                }
+                TextButton(onClick = copy) { Text("Copy", color = EmberColors.TextSoft) }
             }
             alternatives.forEach { (label, action) ->
                 TextButton(onClick = action) { Text(label, color = EmberColors.TextSoft) }

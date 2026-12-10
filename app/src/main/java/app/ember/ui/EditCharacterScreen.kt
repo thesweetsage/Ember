@@ -83,7 +83,8 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
     var groupOn by rememberSaveable { mutableStateOf(base.isGroup) }
     var sorting by remember { mutableStateOf(false) }
     var sortingMember by remember { mutableStateOf<String?>(null) }
-    var members by remember { mutableStateOf(base.members) }
+    // A group always shows at least two character boxes, even when it arrives without sheets.
+    var members by remember { mutableStateOf(if (base.isGroup) base.members + List((2 - base.members.size).coerceAtLeast(0)) { app.ember.data.Member() } else base.members) }
     /** Which field "Improve with AI" is open for: label, current text, and where the result goes. */
     var improving by remember { mutableStateOf<Triple<String, String, (String) -> Unit>?>(null) }
     fun current() = base.copy(
