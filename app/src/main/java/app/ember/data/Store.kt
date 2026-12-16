@@ -115,6 +115,7 @@ object Store {
         updateNaturalVoiceV5()
         updateMomentRulesV6()
         updatePacingV7()
+        updatePacingV8()
         markGroundSeen()
         settings = read("settings.json")?.let { runCatching { Json.settings(JSONObject(it)) }.getOrNull() } ?: Settings()
         app.ember.ai.PromptBuilder.historyBudgetChars = budgetFor(settings.contextChars)
@@ -261,6 +262,15 @@ object Store {
         val fresh = DEFAULT_GROUND_RULES.associateBy { it.title }
         if (groundRules.any { it.text in old }) updateGroundRules(groundRules.map { r -> if (r.text in old) fresh[r.title] ?: r else r })
         prefs.edit().putInt("rulesVersion", 7).apply()
+    }
+
+    /** Version 8: Pacing no longer pushes every reply to end on something to answer (only an unedited default changes). */
+    private fun updatePacingV8() {
+        if (prefs.getInt("rulesVersion", 1) >= 8) return
+        val old = "One beat per reply: react to what {{user}} just did, move the scene forward a little, and end on a moment {{user}} can respond to. Answer only what was asked and let things come out over time, never everything at once. Don't repeat earlier phrasing."
+        val fresh = DEFAULT_GROUND_RULES.associateBy { it.title }
+        if (groundRules.any { it.text == old }) updateGroundRules(groundRules.map { r -> if (r.text == old) fresh[r.title] ?: r else r })
+        prefs.edit().putInt("rulesVersion", 8).apply()
     }
 
     /** Version 3: the Write for me rule "Only the notes" became "Follow the notes" (every beat, in order). */

@@ -252,7 +252,8 @@ object PromptBuilder {
             else append("Length: about $replyWords words (roughly ${(replyWords / 55).coerceAtLeast(2)} paragraphs), between ${replyWords * 85 / 100} and ${replyWords * 115 / 100}; stopping well short of it is a mistake. Reach it with more of what they'd naturally say and do in this moment, body language and thoughts, not by jumping to new events. ")
             append(
                 (if (group) "Write only their parts" else "Write only $charName's part") +
-                    " and end when it's naturally $userName's turn (a question that needs an answer, a move that needs a reaction); " +
+                    " and stop when it's naturally $userName's turn: on an action, a look, a line of dialogue, a thought or a silence. " +
+                    "Ending on a question is fine now and then, but most replies don't; " +
                     "never write $userName's actions, words or thoughts. "
             )
             append("Split it into short paragraphs separated by blank lines, never one block of text. End on a complete sentence.")
@@ -276,6 +277,10 @@ object PromptBuilder {
             append("\n- Vary what ${if (group) "they say" else "$charName says"}: every reply needs fresh words. Never reuse a line, phrase or reassurance from the last few replies, and never repeat the same line within a reply. ")
             append("In intimate moments too, the words come from who ${if (group) "they are" else "he is"} and what's happening right now: what he notices about her, what he wants, teasing, praise, her name, a confession, a question, or silence.")
             if (said.isNotEmpty()) append("\n  Lines already used recently (don't say these again, or close variations): " + said.joinToString(" / ") { "\"$it\"" })
+            // Endings: vary them. If his recent replies kept ending on a question, this one must not.
+            val endedOnQuestion = history.filter { !it.fromUser }.takeLast(3).count { it.text.trim().trimEnd('"', '”', '*', ' ', ')').endsWith("?") }
+            append("\n- Vary how replies end: an action, a look, a statement, a thought, a silence. Don't end on a question just to hand the turn back to $userName; only ask when ${if (group) "they" else "he"} truly want${if (group) "" else "s"} the answer, and not in most replies.")
+            if (endedOnQuestion >= 1) append(" ${if (endedOnQuestion >= 2) "Several" else "One"} of the last replies ended on a question, so this one must NOT end with a question.")
         })
         return out
     }
