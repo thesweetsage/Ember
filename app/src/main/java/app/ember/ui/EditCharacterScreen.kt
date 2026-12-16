@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +77,8 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
     var example by rememberSaveable { mutableStateOf(base.example) }
     var always by rememberSaveable { mutableStateOf(base.always) }
     var fillingAlways by remember { mutableStateOf(false) }
+    var alwaysStage by rememberSaveable { mutableStateOf(base.alwaysStage) }
+    var alwaysByStage by remember { mutableStateOf(base.alwaysByStage) }
     var replyWords by rememberSaveable { mutableStateOf(base.replyWords.toString()) }
     var avatar by rememberSaveable { mutableStateOf(base.avatar) }
     var chatBg by rememberSaveable { mutableStateOf(base.chatBg) }
@@ -89,7 +92,8 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
     var improving by remember { mutableStateOf<Triple<String, String, (String) -> Unit>?>(null) }
     fun current() = base.copy(
         name = name, description = description, personality = personality, background = background,
-        openings = openings, example = example, always = always, tags = tags, group = groupOn, members = members,
+        openings = openings, example = example, always = always, alwaysStage = alwaysStage, alwaysByStage = alwaysByStage,
+        tags = tags, group = groupOn, members = members,
     )
 
     val pickAvatar = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -106,6 +110,10 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
         val c = base.copy(
             name = name.trim(), description = description, personality = personality,
             background = background, openings = openings.ifEmpty { listOf("") }, example = example, always = always,
+            alwaysStage = alwaysStage,
+            // A changed personality makes every stage's box out of date; the current one is rewritten below.
+            alwaysByStage = if (personality.trim() != base.personality.trim() || members.map { it.about.trim() } != base.members.map { it.about.trim() }) emptyMap()
+                else alwaysByStage + listOfNotNull(alwaysStage?.let { it to always }),
             avatar = avatar, chatBg = chatBg, replyWords = words,
             tags = tags, personaId = personaId, useBackup = useBackup,
             group = groupOn, members = members.filter { !it.isEmpty },
@@ -212,12 +220,39 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
             EmberField("Short description", description, { description = it },
                 placeholder = "One or two lines, shown at the top of the chat.", minLines = 2, maxLines = 4,
                 onImprove = { improving = Triple("Short description", description) { v: String -> description = v } })
-            EmberField("Always", always, { always = it },
+            // Relationship stage: tapping one rewrites the Always box for that stage (kept, so switching back is instant).
+            Text("Stage", fontSize = 13.sp, color = EmberColors.TextSoft)
+            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(app.ember.ai.AlwaysFill.STAGES.keys.toList()) { st ->
+                    val on = st == alwaysStage
+                    Text(
+                        st, fontSize = 13.sp, color = if (on) EmberColors.Bg else EmberColors.Text,
+                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) EmberColors.Text else EmberColors.Field)
+                            .clickable(enabled = !fillingAlways) {
+                                // Keep what's in the box for the stage she's leaving.
+                                alwaysStage?.let { old -> if (always.isNotBlank()) alwaysByStage = alwaysByStage + (old to always) }
+                                alwaysStage = st
+                                val cached = alwaysByStage[st]
+                                if (cached != null) always = cached
+                                else if (personality.isNotBlank() || members.any { it.about.isNotBlank() }) {
+                                    fillingAlways = true
+                                    val snapshot = current()
+                                    app.ember.work.Generation.launchQuiet(kotlin.coroutines.EmptyCoroutineContext) {
+                                        val got = app.ember.ai.AlwaysFill.generate(snapshot, st)
+                                        if (got != null) { always = got; alwaysByStage = alwaysByStage + (st to got) }
+                                        fillingAlways = false
+                                    }
+                                }
+                            }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+            EmberField(if (alwaysStage != null) "Always · $alwaysStage" else "Always", always, { always = it },
                 placeholder = if (groupOn) "What they do in every reply, e.g. Jace calls her sweetheart and never lets go of her hand"
                     else "What he does in every reply, e.g. clingy, always touching and kissing her, pet names: my sweet baby, my gorgeous thing",
                 minLines = 2, maxLines = 5)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Filled from Personality automatically. Sent before every reply as key things to remember, used when the moment and the relationship fit.",
+                Text("Written from Personality for the stage you pick. A new chat starts at Strangers. Refill rewrites it for this stage.",
                     fontSize = 12.sp, color = EmberColors.Dim, modifier = Modifier.weight(1f))
                 TextButton(
                     enabled = !fillingAlways && (personality.isNotBlank() || members.any { it.about.isNotBlank() }),
@@ -225,8 +260,9 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
                         fillingAlways = true
                         val snapshot = current()
                         app.ember.work.Generation.launchQuiet(kotlin.coroutines.EmptyCoroutineContext) {
-                            val got = app.ember.ai.AlwaysFill.generate(snapshot)
-                            if (got != null) always = got
+                            val st = alwaysStage ?: "Strangers"
+                            val got = app.ember.ai.AlwaysFill.generate(snapshot, st)
+                            if (got != null) { always = got; alwaysStage = st; alwaysByStage = alwaysByStage + (st to got) }
                             fillingAlways = false
                         }
                     },

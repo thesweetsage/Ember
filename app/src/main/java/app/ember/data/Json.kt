@@ -25,6 +25,8 @@ object Json {
         .put("id", c.id).put("name", c.name).put("description", c.description)
         .put("personality", c.personality).put("background", c.background)
         .put("openings", JSONArray(c.openings)).put("example", c.example).put("always", c.always)
+        .apply { c.alwaysStage?.let { put("alwaysStage", it) } }
+        .put("alwaysByStage", JSONObject().apply { c.alwaysByStage.forEach { (k, v) -> put(k, v) } })
         .put("avatar", nul(c.avatar)).put("chatBg", nul(c.chatBg))
         .put("replyWords", c.replyWords).put("personaId", nul(c.personaId)).put("useBackup", c.useBackup)
         .put("tags", JSONArray(c.tags)).put("tint", nul(c.tint))
@@ -37,6 +39,8 @@ object Json {
             id = o.str("id"), name = o.str("name"), description = o.str("description"),
             personality = o.str("personality"), background = o.str("background"),
             openings = openings, example = o.str("example"), always = o.str("always"),
+            alwaysStage = o.optString("alwaysStage", "").ifBlank { null },
+            alwaysByStage = o.optJSONObject("alwaysByStage")?.let { m -> m.keys().asSequence().associateWith { m.optString(it, "") } }.orEmpty(),
             avatar = o.strOrNull("avatar"), chatBg = o.strOrNull("chatBg"),
             replyWords = o.optInt("replyWords", 300), personaId = o.strOrNull("personaId"),
             useBackup = o.optBoolean("useBackup", false),

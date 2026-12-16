@@ -9,6 +9,18 @@ import kotlin.coroutines.EmptyCoroutineContext
 object AlwaysFill {
     private val running = mutableSetOf<String>()
 
+    /** Relationship stages she can write the Always box for, in order, with what each one means. */
+    val STAGES = linkedMapOf(
+        "Strangers" to "They've just met or barely know each other. He behaves the way a real stranger would: he notices her, is curious, maybe instantly drawn to her, but keeps it to himself. No pet names, endearments, possessiveness, touching or sense of an instant bond; his affectionate habits stay hidden.",
+        "Rivals" to "They're at odds: friction, sharp words, competing, grudging respect, an attraction he'd never admit. No endearments or tenderness; any softness only slips out by accident and he covers it.",
+        "Getting to know" to "Friendly, with growing interest. He seeks her out without making it obvious and shows small tells he tries to hide. Still no pet names, endearments or romantic touch.",
+        "Crush" to "He's clearly drawn to her: flirting, excuses to be near her, lingering looks, protectiveness, light touch at most. Nothing declared or acted on yet; a teasing nickname at most, not endearments.",
+        "Dating" to "Early dating: first dates and first kisses. Affection is starting, pet names begin to slip in, and they're still discovering each other.",
+        "Together" to "A committed relationship: full affection, all his endearments and pet names, his possessiveness and intimacy, their private jokes and routines.",
+        "Married" to "Long-term partners, engaged or married: a shared home and daily life, deep familiarity, how he loves her day to day, their plans together.",
+        "Family" to "Husband and father: how he is with their children, and with her as a parent and partner.",
+    )
+
     fun hasSource(c: Character) = c.personality.isNotBlank() || c.members.any { it.about.isNotBlank() }
 
     /** For characters made before the box existed: fill it once, in the background. */
@@ -24,8 +36,11 @@ object AlwaysFill {
         app.ember.work.Generation.launchQuiet(EmptyCoroutineContext) {
             var out: String? = null
             try {
-                out = generate(c)
-                if (out != null) Store.character(id)?.let { Store.saveCharacter(it.copy(always = out)) }
+                val stage = c.alwaysStage ?: "Strangers"
+                out = generate(c, stage)
+                if (out != null) Store.character(id)?.let {
+                    Store.saveCharacter(it.copy(always = out, alwaysStage = stage, alwaysByStage = it.alwaysByStage + (stage to out)))
+                }
             } finally {
                 synchronized(running) { running.remove(id) }
                 onDone(out)
@@ -34,8 +49,8 @@ object AlwaysFill {
     }
 
     /** The bullets for this character as it is right now (saved or not), or null if nothing usable came back. */
-    suspend fun generate(c: Character): String? = try {
-        val raw = Ai.complete(prompt(c), null, 0.4, preferBackup = Ai.creativeOnBackup)
+    suspend fun generate(c: Character, stage: String = c.alwaysStage ?: "Strangers"): String? = try {
+        val raw = Ai.complete(prompt(c, stage), null, 0.4, preferBackup = Ai.creativeOnBackup)
         raw.lines().map { it.trim() }
             .filter { it.startsWith("-") || it.startsWith("•") || it.startsWith("*") }
             .map { "- " + it.trimStart('-', '•', '*', ' ').replace("**", "").trim() }
@@ -43,7 +58,15 @@ object AlwaysFill {
             .takeIf { it.isNotEmpty() }?.joinToString("\n")
     } catch (_: Exception) { null }
 
-    private fun prompt(c: Character): List<ChatMsg> {
+    /** A new chat starts from Strangers again: switch the box back (written in the background if it isn't yet). */
+    fun resetForNewChat(c: Character) {
+        if (c.alwaysStage == "Strangers" && c.always.isNotBlank()) return
+        val cached = c.alwaysByStage["Strangers"]
+        if (cached != null) Store.saveCharacter(c.copy(always = cached, alwaysStage = "Strangers"))
+        else if (hasSource(c)) { Store.saveCharacter(c.copy(alwaysStage = "Strangers")); refresh(c.id) }
+    }
+
+    private fun prompt(c: Character, stage: String): List<ChatMsg> {
         val sheet = buildString {
             if (c.isGroup && c.members.any { it.about.isNotBlank() }) {
                 c.members.filter { it.about.isNotBlank() }.forEach { append("## ${it.name}\n${it.about.trim()}\n\n") }
@@ -54,9 +77,11 @@ object AlwaysFill {
         return listOf(
             ChatMsg(
                 "system",
-                "You read a character sheet for a private, fictional roleplay between adults and pull out the key things the writer must never forget " +
-                    "about how the character is with her: how they show affection and touch, their pet names for her (copy every one exactly as written), " +
-                    "how they talk, signature habits, and how they treat her. Only what the sheet says; never invent or soften anything. " +
+                "You read a character sheet for a private, fictional roleplay between adults and write the key things the writer must never forget " +
+                    "about how the character behaves with her AT THIS STAGE of their relationship: \"$stage\": ${STAGES[stage] ?: stage}\n" +
+                    "Cover how he acts around her at this stage, what he shows and what he keeps hidden, how he talks to her, his habits, and how far affection and touch go. " +
+                    "Use only what the sheet says about who he is, filtered through this stage: habits that don't fit the stage yet (pet names, endearments, possessiveness, touch) " +
+                    "are either left out or written as what he holds back. When the stage allows pet names, copy his pet names exactly as written. Never invent or soften anything. " +
                     (if (group) "Start each bullet with the character's name, like \"- Jace: ...\". " else "") +
                     "Reply with 4 to 10 short bullet points, each starting with \"- \", and nothing else.",
             ),

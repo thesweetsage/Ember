@@ -15,6 +15,10 @@ data class Character(
     val example: String = "",
     /** "Always": habits and ways of speaking that show up in every reply (pet names, clinginess). Repeated before each reply; outranks pacing rules. */
     val always: String = "",
+    /** Relationship stage the Always box is written for (null = written before stages existed). */
+    val alwaysStage: String? = null,
+    /** Always box already written for each stage, so switching back is instant. */
+    val alwaysByStage: Map<String, String> = emptyMap(),
     val avatar: String? = null,
     val chatBg: String? = null,
     val replyWords: Int = 300,

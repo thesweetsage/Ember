@@ -646,6 +646,8 @@ object Store {
         )
         putChat(chat, persist = true)
         setActiveChat(c.id, chat.id)
+        // A new story starts at the first meeting: the Always box goes back to the Strangers stage.
+        app.ember.ai.AlwaysFill.resetForNewChat(character(c.id) ?: c)
         return chat
     }
 

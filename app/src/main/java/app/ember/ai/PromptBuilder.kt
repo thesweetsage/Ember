@@ -217,6 +217,9 @@ object PromptBuilder {
             p.character.always.trim().takeIf { it.isNotEmpty() }?.let {
                 append("\n\nKey things about how $who ${if (group) "are" else "is"} (from the user; never forget them, and they outrank the pacing, voice and length rules below): ")
                 append(fill(it)).append("\n")
+                p.character.alwaysStage?.let { st ->
+                    append("Relationship stage, set by the user: $st. ${app.ember.ai.AlwaysFill.STAGES[st].orEmpty()} Follow this stage. ")
+                }
                 append("Use what fits this moment and where the relationship stands; not every reply needs every item. ")
                 append("Affection, pet names, touch and possessiveness only come out once the relationship has got there (see the FINAL WORD at the end) and the moment calls for them. ")
                 append("Before then they stay as hints at most: a look held too long, a thought kept to himself, restraint.\n")
