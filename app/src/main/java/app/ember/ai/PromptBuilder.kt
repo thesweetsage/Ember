@@ -251,8 +251,10 @@ object PromptBuilder {
             )
             else append("Length: about $replyWords words (roughly ${(replyWords / 55).coerceAtLeast(2)} paragraphs), between ${replyWords * 85 / 100} and ${replyWords * 115 / 100}; stopping well short of it is a mistake. Reach it with more of what they'd naturally say and do in this moment, body language and thoughts, not by jumping to new events. ")
             append(
-                (if (group) "Write only their parts" else "Write only $charName's part") +
-                    " and stop when it's naturally $userName's turn: on an action, a look, a line of dialogue, a thought or a silence. " +
+                (if (group) "Write their parts" else "Write $charName's part") +
+                    ", and voice any side characters in the scene (family, rulers, servants, friends, strangers) when the moment calls for it or $userName asks: " +
+                    "they speak their own lines in quotes and act for themselves; never summarise what they say. The only side characters you leave alone are ones $userName is clearly voicing herself. " +
+                    "Then stop when it's naturally $userName's turn: on an action, a look, a line of dialogue, a thought or a silence. " +
                     "Ending on a question is fine now and then, but most replies don't; " +
                     "never write $userName's actions, words or thoughts. "
             )
@@ -261,6 +263,14 @@ object PromptBuilder {
                 append("\nKeep to these facts: ").append(p.chat.pins.joinToString("; ") { fill(it.text.trim()).trimEnd('.') }).append(".")
             }
             if (!extraInstruction.isNullOrBlank()) append("\n").append(extraInstruction)
+            // An out-of-character note ("[OOC: write as the High Lord…]") is a direct instruction, not something her character said.
+            history.lastOrNull { it.fromUser }?.text?.let { last ->
+                Regex("[\\[(]\\s*ooc\\s*:?([^\\])]*)[\\])]?", RegexOption.IGNORE_CASE).find(last)?.let { m ->
+                    append("\n\n$userName's last message has an out-of-character note: \"${m.groupValues[1].trim()}\". ")
+                    append("It is a direct instruction from the user for this reply, not something her character said or did: do exactly what it asks ")
+                    append("(including writing as a side character, speaking their lines in full), and it outranks every other rule here. Never mention the note in the story.")
+                }
+            }
             // Last, so nothing above (personality, ALWAYS, model rules) can override it.
             append("\n\nFINAL WORD (this outranks everything above: the personality, the key things, the rules for this model and the pacing rules):\n")
             append("- Physical sense: keep track of where everyone is and how they're placed (sitting across a table, in a car, standing in an office, in public). Only write what's physically possible from there and what a real person would do in that place in front of others.\n")
