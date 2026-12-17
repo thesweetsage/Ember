@@ -41,17 +41,25 @@ object PolishState {
 private fun polishPrompt(text: String, notes: String) = listOf(
     ChatMsg(
         "system",
-        "You are an editor polishing the user's own writing: her replies in a roleplay she writes with other real people. " +
-            "Rewrite her passage so it reads as stronger, more polished, more advanced writing, while it stays unmistakably hers.\n" +
-            "Keep: her voice and style, her point of view, tense and person (first or third), every action, thought, line of dialogue and plot beat she wrote, in the same order, " +
-            "the names she uses, and her formatting habits (quotes for speech, asterisks, italics for thoughts, paragraphing style). Keep her own words wherever they already work.\n" +
-            "Elevate: sharper and more specific verbs, richer sensory detail, better rhythm and flow between sentences, deeper inner life where she hints at it, " +
-            "smoother transitions, fresher wording in place of clichés, and dialogue that sounds natural.\n" +
-            "Never add new events, decisions or dialogue of her own, and never write actions, words or reactions for anyone else's characters beyond what she wrote. " +
-            "Keep the length close to hers (up to about half as long again), unless her notes ask otherwise. " +
-            "Output only the improved passage: no title, notes, explanation or quotation marks around it.",
+        "You are a skilled writing partner elevating the user's own writing: her replies in a roleplay she writes with other real people. " +
+            "Rewrite her passage freely into richer, more polished, more advanced writing that still sounds like her.\n" +
+            "HER NOTES COME FIRST. Whatever her notes ask for (adding things, new lines, a different tone, more or less of something, a length) you do, " +
+            "and her notes outrank every other instruction here. If her notes include a sample of writing to follow, blend her voice towards that sample: " +
+            "pick up its sentence length and rhythm, tone, vocabulary, pacing and the balance of dialogue, description and inner thought, " +
+            "while keeping her content and something of her own voice. The rewrite must read clearly differently from her draft in the ways her notes ask.\n" +
+            "By default: keep her plot beats, the order things happen in, her point of view, tense and person (first or third), the names she uses, " +
+            "what her dialogue says (you may sharpen its wording) and her formatting habits (quotes for speech, asterisks, italics for thoughts). " +
+            "You are free to add: sensory detail, body language, inner thoughts and feelings, atmosphere, small actions and extra lines of narration, " +
+            "and to restructure sentences and paragraphs, whenever it makes the writing better. " +
+            "Unless her notes ask for it, don't decide anything big for the story and don't write actions or words for anyone else's characters. " +
+            "Length: whatever the writing needs; it can be longer than hers. " +
+            "Output only the rewritten passage: no title, notes, explanation or quotation marks around it.",
     ),
-    ChatMsg("user", (if (notes.isNotBlank()) "My notes for this one: ${notes.trim()}\n\n" else "") + "My passage:\n\n${text.trim()}"),
+    ChatMsg(
+        "user",
+        (if (notes.isNotBlank()) "My notes (follow these first; any sample of writing in them is the style to blend towards):\n${notes.trim()}\n\n" else "") +
+            "My passage:\n\n${text.trim()}",
+    ),
 )
 
 @Composable
@@ -67,7 +75,7 @@ fun PolishScreen(onBack: () -> Unit) {
         busy = true; error = null; copied = false
         scope.launch {
             try {
-                PolishState.result = Ai.complete(polishPrompt(PolishState.input, PolishState.notes), null, 0.8).trim()
+                PolishState.result = Ai.complete(polishPrompt(PolishState.input, PolishState.notes), null, 0.9).trim()
             } catch (e: Exception) {
                 error = e.message ?: "Something went wrong. Try again."
             } finally { busy = false }
@@ -80,12 +88,12 @@ fun PolishScreen(onBack: () -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Paste a reply you wrote. You'll get it back polished, in your own voice and style, with nothing added that you didn't write.",
+            Text("Paste a reply you wrote and get it back elevated, in your voice. Use the notes to ask for anything: things to add, a tone, a length, or a sample of writing to match.",
                 fontSize = 13.sp, color = EmberColors.Muted)
             EmberField("Your writing", PolishState.input, { PolishState.input = it },
                 placeholder = "Paste your reply here", minLines = 6, maxLines = 14)
             EmberField("Notes (optional)", PolishState.notes, { PolishState.notes = it },
-                placeholder = "e.g. a bit longer, more tension, keep it casual", minLines = 1, maxLines = 3)
+                placeholder = "e.g. add his reaction to the letter, more tension, match this style: (paste a sample)", minLines = 2, maxLines = 10)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { improve() }, enabled = PolishState.input.isNotBlank() && !busy,
