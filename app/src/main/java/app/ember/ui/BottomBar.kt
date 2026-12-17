@@ -43,6 +43,7 @@ class BottomNav(
     val createManual: () -> Unit,
     val createWithAi: () -> Unit,
     val continueBuild: (String) -> Unit,
+    val polish: () -> Unit = {},
 )
 
 @Composable
@@ -82,15 +83,19 @@ fun EmberBottomBar(current: Section, nav: BottomNav) {
     if (choose) {
         AlertDialog(
             onDismissRequest = { choose = false },
-            title = { Text("New character") },
+            title = { Text("Create") },
             text = {
                 Column {
                     TextButton(onClick = { choose = false; nav.createWithAi() }) {
                         Icon(Icons.Outlined.AutoAwesome, null, tint = EmberColors.RedSoft)
-                        Text("  Build with AI, step by step", color = EmberColors.Text)
+                        Text("  Build a character with AI", color = EmberColors.Text)
                     }
                     TextButton(onClick = { choose = false; nav.createManual() }) {
-                        Text("Write it myself", color = EmberColors.Text)
+                        Text("Write a character myself", color = EmberColors.Text)
+                    }
+                    TextButton(onClick = { choose = false; nav.polish() }) {
+                        Icon(Icons.Outlined.AutoAwesome, null, tint = EmberColors.RedSoft)
+                        Text("  Polish my writing", color = EmberColors.Text)
                     }
                     val builds = Store.builds.take(5)
                     if (builds.isNotEmpty()) {

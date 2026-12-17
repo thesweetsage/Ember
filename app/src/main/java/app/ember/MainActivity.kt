@@ -130,6 +130,7 @@ class MainActivity : FragmentActivity() {
                         createManual = { Store.editorDraft = null; nav.navigate("edit/new") },
                         createWithAi = { nav.navigate("builder") },
                         continueBuild = { nav.navigate("builder/$it") },
+                        polish = { nav.navigate("polish") },
                     )
                     androidx.compose.runtime.LaunchedEffect(openChatId) {
                         openChatId?.let { id -> if (Store.character(id) != null) nav.navigate("chat/$id") { launchSingleTop = true }; openChatId = null }
@@ -224,6 +225,7 @@ class MainActivity : FragmentActivity() {
                         composable("personas") {
                             PersonasScreen(onBack = { nav.popBackStack() }, bottomBar = { EmberBottomBar(Section.Personas, bottom) })
                         }
+                        composable("polish") { app.ember.ui.PolishScreen(onBack = { nav.popBackStack() }) }
                         composable("rules") { RulesScreen(onBack = { nav.popBackStack() }) }
                         composable("settings") {
                             SettingsScreen(onBack = { nav.popBackStack() }, openPersonas = { nav.navigate("personas") }, openCosts = { nav.navigate("costs") }, openTrash = { nav.navigate("trash") })
