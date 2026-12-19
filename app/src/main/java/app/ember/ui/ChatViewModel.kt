@@ -74,6 +74,7 @@ class ChatViewModel : ViewModel() {
         val c = Store.character(id) ?: return
         if (Store.activeChat(id) == null) Store.newChat(c)
         app.ember.ai.AlwaysFill.fillIfMissing(c)
+        app.ember.ai.SheetSummary.ensure(c)
         if (wfmWords < 0) wfmWords = Store.settings.writeForMeWords
     }
 

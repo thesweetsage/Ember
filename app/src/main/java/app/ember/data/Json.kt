@@ -29,6 +29,7 @@ object Json {
         .put("alwaysByStage", JSONObject().apply { c.alwaysByStage.forEach { (k, v) -> put(k, v) } })
         .put("alwaysNotes", JSONObject().apply { c.alwaysNotes.forEach { (k, v) -> put(k, v) } })
         .put("alwaysSharedNotes", c.alwaysSharedNotes)
+        .put("sheetSummary", c.sheetSummary).put("sheetSummaryKey", c.sheetSummaryKey)
         .put("avatar", nul(c.avatar)).put("chatBg", nul(c.chatBg))
         .put("replyWords", c.replyWords).put("personaId", nul(c.personaId)).put("useBackup", c.useBackup)
         .put("tags", JSONArray(c.tags)).put("tint", nul(c.tint))
@@ -45,6 +46,7 @@ object Json {
             alwaysByStage = o.optJSONObject("alwaysByStage")?.let { m -> m.keys().asSequence().associateWith { m.optString(it, "") } }.orEmpty(),
             alwaysNotes = o.optJSONObject("alwaysNotes")?.let { m -> m.keys().asSequence().associateWith { m.optString(it, "") } }.orEmpty(),
             alwaysSharedNotes = o.str("alwaysSharedNotes"),
+            sheetSummary = o.str("sheetSummary"), sheetSummaryKey = o.str("sheetSummaryKey"),
             avatar = o.strOrNull("avatar"), chatBg = o.strOrNull("chatBg"),
             replyWords = o.optInt("replyWords", 300), personaId = o.strOrNull("personaId"),
             useBackup = o.optBoolean("useBackup", false),

@@ -23,6 +23,9 @@ data class Character(
     val alwaysNotes: Map<String, String> = emptyMap(),
     /** Her notes that apply to every stage (e.g. his kink and what sparks him). */
     val alwaysSharedNotes: String = "",
+    /** Hidden condensed version of the whole sheet (see SheetSummary), and which version of the sheet it was made from. */
+    val sheetSummary: String = "",
+    val sheetSummaryKey: String = "",
     val avatar: String? = null,
     val chatBg: String? = null,
     val replyWords: Int = 300,

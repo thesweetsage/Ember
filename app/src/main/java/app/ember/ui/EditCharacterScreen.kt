@@ -125,6 +125,7 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
             tint = if (avatar != base.avatar || chatBg != base.chatBg || base.tint == null) Store.computeTint(chatBg ?: avatar) else base.tint,
         )
         Store.saveCharacter(c)
+        app.ember.ai.SheetSummary.ensure(c)
         // Always box follows Personality: refill whenever the personality changed, or if it's still empty.
         val personalityChanged = c.personality.trim() != base.personality.trim() ||
             c.members.map { it.about.trim() } != base.members.map { it.about.trim() }

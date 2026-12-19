@@ -209,7 +209,12 @@ object PromptBuilder {
             val group = p.character.isGroup
             if (group) append("Write the next reply for the characters of $charName who are present in the scene, following the rules. Give each of them their own voice and reactions. ")
             else append("Write $charName's next reply, following the rules. ")
-            if (group && p.character.members.isNotEmpty()) append("Stay true to each of them as their sheets describe. ")
+            // The whole sheet, condensed (every fact kept), right before the reply so none of it gets lost in a long chat.
+            val summary = SheetSummary.current(p.character)
+            if (summary != null) {
+                append("\n\n# Who ${if (group) "they are" else "$charName is"} (the whole character sheet, condensed; every detail here matters and must shape the reply where it's relevant)\n")
+                append(fill(summary)).append("\n\n")
+            } else if (group && p.character.members.isNotEmpty()) append("Stay true to each of them as their sheets describe. ")
             else p.character.personality.trim().takeIf { it.isNotEmpty() }?.let {
                 append("Stay true to who $charName is: ").append(fill(it.take(900))).append(if (it.length > 900) "… " else " ")
             }
