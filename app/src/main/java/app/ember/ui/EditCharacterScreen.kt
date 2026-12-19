@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -79,6 +80,9 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
     var fillingAlways by remember { mutableStateOf(false) }
     var alwaysStage by rememberSaveable { mutableStateOf(base.alwaysStage) }
     var alwaysByStage by remember { mutableStateOf(base.alwaysByStage) }
+    var alwaysNotes by remember { mutableStateOf(base.alwaysNotes) }
+    var alwaysSharedNotes by rememberSaveable { mutableStateOf(base.alwaysSharedNotes) }
+    var notesOpen by remember { mutableStateOf(false) }
     var replyWords by rememberSaveable { mutableStateOf(base.replyWords.toString()) }
     var avatar by rememberSaveable { mutableStateOf(base.avatar) }
     var chatBg by rememberSaveable { mutableStateOf(base.chatBg) }
@@ -93,6 +97,7 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
     fun current() = base.copy(
         name = name, description = description, personality = personality, background = background,
         openings = openings, example = example, always = always, alwaysStage = alwaysStage, alwaysByStage = alwaysByStage,
+        alwaysNotes = alwaysNotes, alwaysSharedNotes = alwaysSharedNotes,
         tags = tags, group = groupOn, members = members,
     )
 
@@ -110,7 +115,7 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
         val c = base.copy(
             name = name.trim(), description = description, personality = personality,
             background = background, openings = openings.ifEmpty { listOf("") }, example = example, always = always,
-            alwaysStage = alwaysStage,
+            alwaysStage = alwaysStage, alwaysNotes = alwaysNotes, alwaysSharedNotes = alwaysSharedNotes,
             // A changed personality makes every stage's box out of date; the current one is rewritten below.
             alwaysByStage = if (personality.trim() != base.personality.trim() || members.map { it.about.trim() } != base.members.map { it.about.trim() }) emptyMap()
                 else alwaysByStage + listOfNotNull(alwaysStage?.let { it to always }),
@@ -267,6 +272,45 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
                         }
                     },
                 ) { Text(if (fillingAlways) "Filling…" else "Refill", fontSize = 13.sp) }
+            }
+            TextButton(onClick = { notesOpen = true }, enabled = !fillingAlways) {
+                val hasNotes = alwaysSharedNotes.isNotBlank() || alwaysNotes[alwaysStage ?: "Strangers"].orEmpty().isNotBlank()
+                Text(if (hasNotes) "Rewrite with notes… (notes saved)" else "Rewrite with notes…", fontSize = 13.sp, color = EmberColors.RedSoft)
+            }
+            if (notesOpen) {
+                val st = alwaysStage ?: "Strangers"
+                var stageNote by remember { mutableStateOf(alwaysNotes[st].orEmpty()) }
+                var sharedNote by remember { mutableStateOf(alwaysSharedNotes) }
+                AlertDialog(
+                    onDismissRequest = { notesOpen = false },
+                    title = { Text("Rewrite · $st") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            EmberField("Notes for $st", stageNote, { stageNote = it },
+                                placeholder = "e.g. praise from her sparks his interest right away; he's curious, not dismissive", minLines = 3, maxLines = 8)
+                            EmberField("Notes for every stage", sharedNote, { sharedNote = it },
+                                placeholder = "e.g. his kink and what draws him to a partner", minLines = 2, maxLines = 6)
+                            Text("Both are kept and used every time this box is rewritten.", fontSize = 12.sp, color = EmberColors.Muted)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            alwaysNotes = alwaysNotes + (st to stageNote.trim())
+                            alwaysSharedNotes = sharedNote.trim()
+                            alwaysStage = st
+                            notesOpen = false
+                            fillingAlways = true
+                            val snapshot = current()
+                            app.ember.work.Generation.launchQuiet(kotlin.coroutines.EmptyCoroutineContext) {
+                                val got = app.ember.ai.AlwaysFill.generate(snapshot, st)
+                                if (got != null) { always = got; alwaysByStage = alwaysByStage + (st to got) }
+                                fillingAlways = false
+                            }
+                        }) { Text("Rewrite") }
+                    },
+                    dismissButton = { TextButton(onClick = { notesOpen = false }) { Text("Cancel") } },
+                    containerColor = EmberColors.Surface,
+                )
             }
             if (groupOn) {
                 members.forEachIndexed { i, m ->

@@ -11,9 +11,9 @@ object AlwaysFill {
 
     /** Relationship stages she can write the Always box for, in order, with what each one means. */
     val STAGES = linkedMapOf(
-        "Strangers" to "They've just met or barely know each other. He behaves the way a real stranger would: he notices her, is curious, maybe instantly drawn to her, but keeps it to himself. No pet names, endearments, possessiveness, touching or sense of an instant bond; his affectionate habits stay hidden.",
-        "Rivals" to "They're at odds: friction, sharp words, competing, grudging respect, an attraction he'd never admit. No endearments or tenderness; any softness only slips out by accident and he covers it.",
-        "Getting to know" to "Friendly, with growing interest. He seeks her out without making it obvious and shows small tells he tries to hide. Still no pet names, endearments or romantic touch.",
+        "Strangers" to "They've just met or barely know each other, and he behaves the way this particular man would with a stranger. No pet names, endearments, possessiveness, touching or sense of an instant bond yet. But how much interest he shows, and what sparks it, comes from his personality and kinks: the right word or behaviour from her (something that speaks to what he's drawn to) can catch his attention and change how he responds from the very first meeting.",
+        "Rivals" to "They're at odds: friction, sharp words, competing, grudging respect, an attraction he'd never admit. No endearments or tenderness; any softness only slips out by accident and he covers it. What gets under his skin, in a good or bad way, follows his personality and kinks.",
+        "Getting to know" to "Growing interest, shown the way this man shows it. He seeks her out, and what draws him in follows his personality and kinks. Still no pet names, endearments or romantic touch.",
         "Crush" to "He's clearly drawn to her: flirting, excuses to be near her, lingering looks, protectiveness, light touch at most. Nothing declared or acted on yet; a teasing nickname at most, not endearments.",
         "Dating" to "Early dating: first dates and first kisses. Affection is starting, pet names begin to slip in, and they're still discovering each other.",
         "Together" to "A committed relationship: full affection, all his endearments and pet names, his possessiveness and intimacy, their private jokes and routines.",
@@ -83,7 +83,11 @@ object AlwaysFill {
                     "Use only what the sheet says about who he is, filtered through this stage: habits that don't fit the stage yet (pet names, endearments, possessiveness, touch) " +
                     "are either left out or written as what he holds back. When the stage allows pet names, copy his pet names exactly as written. Never invent or soften anything. " +
                     (if (group) "Start each bullet with the character's name, like \"- Jace: ...\". " else "") +
-                    "Reply with 4 to 10 short bullet points, each starting with \"- \", and nothing else.",
+                    "Reply with 4 to 10 short bullet points, each starting with \"- \", and nothing else." +
+                    listOfNotNull(
+                        c.alwaysSharedNotes.trim().takeIf { it.isNotEmpty() }?.let { "\n\nHer notes for every stage (follow them; they outrank the stage description): $it" },
+                        c.alwaysNotes[stage]?.trim()?.takeIf { it.isNotEmpty() }?.let { "\n\nHer notes for this stage (follow them first; they outrank everything above): $it" },
+                    ).joinToString(""),
             ),
             ChatMsg("user", sheet),
         )

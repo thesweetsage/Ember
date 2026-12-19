@@ -19,6 +19,10 @@ data class Character(
     val alwaysStage: String? = null,
     /** Always box already written for each stage, so switching back is instant. */
     val alwaysByStage: Map<String, String> = emptyMap(),
+    /** Her notes for writing a stage's Always box, kept per stage. */
+    val alwaysNotes: Map<String, String> = emptyMap(),
+    /** Her notes that apply to every stage (e.g. his kink and what sparks him). */
+    val alwaysSharedNotes: String = "",
     val avatar: String? = null,
     val chatBg: String? = null,
     val replyWords: Int = 300,
