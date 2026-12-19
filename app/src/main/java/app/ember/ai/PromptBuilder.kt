@@ -179,8 +179,32 @@ object PromptBuilder {
     }
 
     /** Splits the user's Write for me notes into numbered beats, one per sentence or line. */
-    fun noteBeats(notes: String): List<String> =
-        notes.trim().split(Regex("(?<=[.!?])\\s+|\\n+")).map { it.trim() }.map { if (it.endsWith("..") || it.endsWith("…")) it else it.trimEnd('.') }.filter { it.isNotEmpty() }
+    fun noteBeats(notes: String): List<String> {
+        // Split into beats at sentence ends and line breaks, but never inside quotation marks:
+        // a quoted line ("thank you, sir. I'm glad...") stays one beat, so it's still dialogue.
+        val beats = mutableListOf<String>()
+        val cur = StringBuilder()
+        var quoted = false
+        val t = notes.trim()
+        var i = 0
+        while (i < t.length) {
+            val ch = t[i]
+            when {
+                ch == '\n' -> { beats += cur.toString(); cur.clear(); quoted = false }
+                ch == '"' -> { quoted = !quoted; cur.append(ch) }
+                ch == '“' -> { quoted = true; cur.append(ch) }
+                ch == '”' -> { quoted = false; cur.append(ch) }
+                !quoted && (ch == '.' || ch == '!' || ch == '?') && i + 1 < t.length && t[i + 1].isWhitespace() -> {
+                    cur.append(ch); beats += cur.toString(); cur.clear()
+                }
+                else -> cur.append(ch)
+            }
+            i++
+        }
+        beats += cur.toString()
+        return beats.map { it.trim() }.map { if (it.endsWith("..") || it.endsWith("…") || it.endsWith("\"") || it.endsWith("”")) it else it.trimEnd('.') }
+            .filter { it.isNotEmpty() }
+    }
 
     /** Readable copy of a prompt, for "See what's sent". */
     fun describe(prompt: List<ChatMsg>): String =
@@ -347,6 +371,8 @@ object PromptBuilder {
                 append("such as a breath, a glance or a blush; never new actions, feelings, lines or moves that aren't in the notes.\n")
                 beats.forEachIndexed { i, b -> append("${i + 1}. ").append(b).append("\n") }
                 append("Her notes outrank every other rule here. If they ask for something specific (a format, a word, a line), do exactly that. ")
+                append("Anything in quotation marks in her notes is something $userName says OUT LOUD: write all of it as spoken dialogue in quotes, word for word ")
+                append("(fixing only capitals and punctuation), never as a thought, and never split part of it off into her head. Only unquoted feelings and reflections become her thoughts. ")
                 append("A beat or line that is just \"...\" (or \"…\") means $userName says exactly that, a speechless \"...\" in quotes; write it as it is. ")
                 append("If the notes ask for dialogue between $userName and a side character (anyone other than $charName), write it as real back-and-forth dialogue in quotes, ")
                 append("with the side character's own lines spoken out loud, never summarised in prose.\n")
