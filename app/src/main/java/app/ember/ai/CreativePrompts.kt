@@ -116,10 +116,8 @@ Output only the concepts, each as a single line starting with "- " (no line brea
     val SECTIONS = listOf("Name", "Short description", "Personality", "Background", "Example dialogue", "Opening message", "Tags")
 
     /** What a full Personality section covers, as headed parts. Used by the builder, Improve and Sort and complete. */
-    const val SHEET_PERSONALITY = BUILD_SHEET_PERSONALITY
 
     /** What a full Background section covers, as headed parts. */
-    const val SHEET_BACKGROUND = BUILD_SHEET_BACKGROUND
 
     /** Build with AI's own sheet guide: short plain sentences, no padding, only the parts that apply. */
     private const val BUILD_SHEET_PERSONALITY = """Personality: as long as the facts need and no longer (never pad to a length). Use the parts below as a guide, under headings (each on its own line ending with a colon). Use only the parts that apply to this character, skip the rest, and add your own headings when he needs them (for example his powers, his pack, his band):
@@ -147,6 +145,9 @@ Dislikes:
 Hobbies and skills:
 Secrets:
 Him and {{user}}: how they know each other and where things stand, only from what she has said:"""
+
+    const val SHEET_PERSONALITY = BUILD_SHEET_PERSONALITY
+    const val SHEET_BACKGROUND = BUILD_SHEET_BACKGROUND
 
     /** The same rules for tools that write in one go (Sort and complete, variants, scenarios, Improve). */
     const val SHEET_STYLE = "Writing rules: what's already written about him is the truth; never change, soften, flip or balance it, and never add traits that contradict it " +
