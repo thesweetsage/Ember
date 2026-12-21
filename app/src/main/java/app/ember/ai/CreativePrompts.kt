@@ -116,49 +116,69 @@ Output only the concepts, each as a single line starting with "- " (no line brea
     val SECTIONS = listOf("Name", "Short description", "Personality", "Background", "Example dialogue", "Opening message", "Tags")
 
     /** What a full Personality section covers, as headed parts. Used by the builder, Improve and Sort and complete. */
-    const val SHEET_PERSONALITY = """Personality: 600 to 1000 words, in these headed parts (each heading on its own line ending with a colon, then plain prose under it, specific and concrete):
+    const val SHEET_PERSONALITY = BUILD_SHEET_PERSONALITY
+
+    /** What a full Background section covers, as headed parts. */
+    const val SHEET_BACKGROUND = BUILD_SHEET_BACKGROUND
+
+    /** Build with AI's own sheet guide: short plain sentences, no padding, only the parts that apply. */
+    private const val BUILD_SHEET_PERSONALITY = """Personality: as long as the facts need and no longer (never pad to a length). Use the parts below as a guide, under headings (each on its own line ending with a colon). Use only the parts that apply to this character, skip the rest, and add your own headings when he needs them (for example his powers, his pack, his band):
 Core traits and temperament:
 Values, wants and what drives him:
 Fears, insecurities and flaws:
-How he talks: voice, tone, words and phrases he uses, how much he talks and when he goes quiet:
+How he talks: voice, tone, how much he talks, words and phrases he uses:
 Body language and habits:
-Emotions: how he handles anger, jealousy, hurt and stress:
-In love: how he acts when he's interested, when he falls, how he shows affection, his love language, loyalty and jealousy:
-Romance: how he courts, the dates he likes to plan, little gestures, what he's like as a partner day to day:
-Intimacy: how he is during sex (pace, dominant or submissive leaning, talkative or quiet, what he focuses on), his kinks, hard limits, and aftercare:"""
+Emotions: anger, jealousy, hurt, stress:
+In love: how he acts when interested, how he falls, how he shows affection:
+Romance: how he courts, what he's like as a partner:
+Intimacy: how he is during sex, his kinks, hard limits, aftercare:"""
 
-    /** What a full Background section covers, as headed parts. */
-    const val SHEET_BACKGROUND = """Background: 800 to 1400 words, in these headed parts (each heading on its own line ending with a colon, then plain prose under it, specific and concrete):
-Basics: full name, age (an adult), where he's from:
-Appearance: height, build, face, hair, eyes, skin, scars or tattoos, how he dresses, his scent:
+    private const val BUILD_SHEET_BACKGROUND = """Background: as long as the facts need and no longer (never pad to a length). Use the parts below as a guide, under headings (each on its own line ending with a colon). Use only the parts that apply, skip the rest, and add your own when needed:
+Basics: name, age (an adult), where he's from:
+Appearance:
 Work and daily routine:
-Home: where he lives, the home itself (architecture, rooms, atmosphere, what's in it), the neighbourhood, what he drives:
+Home:
 Childhood and family:
-How he got here: education, key events and turning points that made him who he is now:
+How he got here:
 Past relationships:
 Friends, social circle and rivals:
 Likes:
 Dislikes:
 Hobbies and skills:
 Secrets:
-Him and {{user}}: how they know each other and where things stand, only from what she has said (never invent her details):"""
+Him and {{user}}: how they know each other and where things stand, only from what she has said:"""
+
+    /** The same rules for tools that write in one go (Sort and complete, variants, scenarios, Improve). */
+    const val SHEET_STYLE = "Writing rules: what's already written about him is the truth; never change, soften, flip or balance it, and never add traits that contradict it " +
+        "(a loud, talkative, over-the-top man stays exactly that). Short, plain sentences that say how he is and what he does: concrete behaviour, habits, reactions, " +
+        "how he talks. No flowery language, metaphors, mood-setting or filler; every sentence carries a fact the writer can use. No padding and no repeating a point " +
+        "under several headings. Use only the headings that apply to him, and add your own when he needs one. Never write anything about {{user}} " +
+        "(her looks, personality, behaviour, or what he notices or thinks about her)."
+
+    /** How every sheet section in Build with AI is written. */
+    private const val BUILD_STYLE = """HOW TO WRITE THE SHEET (Personality, Background and every person's sections)
+- Her description is the truth. Never change, soften, flip or "balance" anything she said. If she says he's loud, talkative, full of life and over the top, he is exactly that in every part of the sheet; never turn him into a quiet, brooding or reserved man, and never add traits that contradict hers.
+- Write short, plain sentences that tell the writer how he is and what he does: concrete behaviour, habits, reactions, how he talks. No flowery language, no metaphors, no mood-setting, no filler. Every sentence must carry a fact the writer can use.
+- No padding: write only what she said, what follows directly from it, and what she chose when you asked. Don't repeat a point under several headings.
+- Never write anything about {{user}}: not her looks, personality or behaviour, and not what he notices or thinks about her. Just say he notices things, if that's part of him.
+- Before writing a section, check it against what she's told you. If something important for it is missing (for example his childhood, his job, how he is in love, his kinks), ask her first with [[Ask]] blocks, and only write the section once she has answered or told you to choose."""
 
     /** How the builder writes a card with several people: one sheet per person, then what they share. */
     private const val GROUP_BUILD = """SHE WANTS SEVERAL CHARACTERS IN THIS CARD. The editor has a separate Personality and Background for each person, plus two shared sections, so always name whose section it is in the marker:
 - For EACH person, write two sections, one per message, with their name after a colon, exactly like this:
 [[Personality: Jace]]
-...Jace's personality, under the personality parts of the sheet (500 to 800 words)...
+...Jace's personality, under the personality parts that apply to him, as long as the facts need...
 [[/Personality: Jace]]
 [[Background: Jace]]
-...Jace's own background, under the background parts of the sheet: basics, appearance, work, his own home if he has one, childhood and family, how he got here, past relationships, likes, dislikes, hobbies, secrets (500 to 800 words)...
+...Jace's own background, under the background parts that apply to him, as long as the facts need...
 [[/Background: Jace]]
 - Never write a person's section without their name in the marker. Make each person clearly different in looks, temperament, voice and what they want from her.
 - When every person is done, write the two shared sections:
 [[Together]]
-How they are together (300 to 600 words): how they met and what they are to each other, their dynamic, who leads, loyalties and rivalries, jealousy between them, how they share her and how they are with her as a group.
+How they are together (as long as the facts need): how they met and what they are to each other, their dynamic, who leads, loyalties and rivalries, jealousy between them, how they share her and how they are with her as a group.
 [[/Together]]
 [[Shared world]]
-What they share (500 to 900 words): what ties them together, their shared home or world (the place itself, in detail), their history as a group, their routine together, people around them, and the setup with {{user}}.
+What they share (as long as the facts need): what ties them together, their shared home or world (the place itself, in detail), their history as a group, their routine together, people around them, and the setup with {{user}}.
 [[/Shared world]]
 - These two are required: never skip them, and never jump to the opening before both are written.
 - Order: Name (the group's name), Short description, each person's Personality and Background, Together, Shared world, Example dialogue, Opening message, Tags."""
@@ -195,11 +215,13 @@ Inside the markers write ONLY the section itself: never a question, a comment, a
 5. Before writing the Opening message, ALWAYS ask with [[Ask]] blocks how and where the story starts (how they meet or where things stand, the mood, what's happening), unless she has already told you.
 $NO_ASSUMING
 
+$BUILD_STYLE
+
 WHAT EACH SECTION IS
 - Name: just the character's name.
 - Short description: one or two lines shown at the top of the chat.
-- $SHEET_PERSONALITY
-- $SHEET_BACKGROUND
+- $BUILD_SHEET_PERSONALITY
+- $BUILD_SHEET_BACKGROUND
 - Example dialogue: 4 to 6 short exchanges showing how he talks in different moods (teasing, angry, tender, flirting), each line starting with {{char}}: or {{user}}: and only his lines written out fully.
 - Opening message: the first scene, from the setup she chose. $OPENING_RULES_TEXT
 - Tags: one line per category, for example "Personality: Dominant, Protective" and "Setting: Church". Use these categories: ${Tags.categoryNames.joinToString(", ")}.
@@ -250,7 +272,7 @@ ${persona?.let { "\nHer character (persona) is ${it.name}: ${it.description.take
             if (b.isNotEmpty() && b != p) append("\n\n").append(b)
         }
         val system = "$FRAME\n\nShe has pasted a character from another app; the text is mixed up between Personality and Background, and may repeat. " +
-            "Rewrite it as two clean sections that follow this sheet exactly:\n\n$SHEET_PERSONALITY\n\n$SHEET_BACKGROUND\n\n" +
+            "Rewrite it as two clean sections that follow this sheet:\n\n$SHEET_PERSONALITY\n\n$SHEET_BACKGROUND\n\n$SHEET_STYLE\n\n" +
             "Rules: keep EVERY fact, name, detail and kink from her text and put each in the right part; never contradict or soften anything. " +
             "Remove repeats. For parts her text doesn't cover, add details that fit everything else about him, so no part is empty. " +
             "$NO_ASSUMING " +
@@ -294,10 +316,10 @@ ${persona?.let { "\nHer character (persona) is ${it.name}: ${it.description.take
             "natural language rather than purple prose. Keep the same point of view and roughly the same shape." +
             (if (isOpening) " This field is the opening scene. $OPENING_RULES" else "") +
             (if (field.contains("description", ignoreCase = true)) " This field is one or two lines only." else "") +
-            (if (field.endsWith("Personality", true)) " Make sure it covers the full sheet:\n$SHEET_PERSONALITY\nKeep everything already there; fill in any missing parts.\n" else "") +
-            (if (field.endsWith("Background", true)) " Make sure it covers the full sheet:\n$SHEET_BACKGROUND\nKeep everything already there; fill in any missing parts.\n" else "") +
+            (if (field.endsWith("Personality", true)) " Use this sheet as a guide:\n$SHEET_PERSONALITY\n$SHEET_STYLE\nKeep everything already there; fill in missing parts that apply, consistent with it.\n" else "") +
+            (if (field.endsWith("Background", true)) " Use this sheet as a guide:\n$SHEET_BACKGROUND\n$SHEET_STYLE\nKeep everything already there; fill in missing parts that apply, consistent with it.\n" else "") +
             (if (field.contains("'s ") && c.isGroup) " This field belongs to ONE member of the group, named at the start of the field name; write only about them.\n" else "") +
-            (if (field.startsWith("Sheet for", true)) " This is one member's sheet: cover the personality parts and the background parts of a full sheet for them, briefly:\n$SHEET_PERSONALITY\n$SHEET_BACKGROUND\nKeep everything already there.\n" else "") +
+            (if (field.startsWith("Sheet for", true)) " This is one member's sheet: cover the personality parts and the background parts of a full sheet for them, briefly:\n$SHEET_PERSONALITY\n$SHEET_BACKGROUND\n$SHEET_STYLE\nKeep everything already there.\n" else "") +
             " $NO_ASSUMING" +
             (if (c.isGroup) " This card is a group: keep every member distinct and covered; never collapse them into one man." else "") +
             " Reply with only the new text for the field: no heading, no field name, no commentary."
@@ -406,7 +428,7 @@ ${persona?.let { "\nHer character (persona) is ${it.name}: ${it.description.take
             else "Place him in the different role and world she describes, as the same man: his personality carries over unchanged, " +
                 "only his job, world and circumstances are new. ") +
             "Write only these sections, each between markers on their own lines, exactly like this:\n[[Background]]\n...text...\n[[/Background]]\n" +
-            "Sections, in order: ${names.joinToString(", ")}.\n$SHEET_BACKGROUND\n(Write the background for his new situation; keep details " +
+            "Sections, in order: ${names.joinToString(", ")}.\n$SHEET_BACKGROUND\n$SHEET_STYLE\n(Write the background for his new situation; keep details " +
             "from his old background that still fit, like his childhood and looks, unless the new world changes them.)\n" +
             "Example dialogue: 4 to 6 short exchanges in his exact voice, set in the new situation.\nOpening message: $OPENING_RULES No other text."
         val user = "His character sheet (personality fixed):\n${card(c)}\n\nThe new situation: ${changes.trim()}"
@@ -420,6 +442,7 @@ ${persona?.let { "\nHer character (persona) is ${it.name}: ${it.description.take
             "Make a variant of an existing character: keep what isn't affected by her changes, and rework everything that is " +
             "so the whole card is consistent. Write every section, each between markers on their own lines, exactly like this:\n" +
             "[[Personality]]\n...text...\n[[/Personality]]\nUse these section names in this order: ${names.joinToString(", ")}. " +
+            "Personality and Background: $SHEET_STYLE " +
             "Opening message: $OPENING_RULES No other text."
         return listOf(ChatMsg("system", system), ChatMsg("user", "The original character:\n${card(c)}\n\nWhat's different in this variant: ${changes.trim()}"))
     }
