@@ -202,7 +202,9 @@ object PromptBuilder {
             i++
         }
         beats += cur.toString()
-        return beats.map { it.trim() }.map { if (it.endsWith("..") || it.endsWith("…") || it.endsWith("\"") || it.endsWith("”")) it else it.trimEnd('.') }
+        // Dictation filler: a beat that's only filler, or "...and yeah" / "so yeah" / "um" trailing at the end.
+        val filler = Regex("(^|[,.\\s]+)((and|so|but)\\s+(yeah|yep|okay|ok|anyway)|um+|uh+|hmm+|you know)[.!,]*$|^(yeah|yep|okay|ok|anyway)[.!,]*$", RegexOption.IGNORE_CASE)
+        return beats.map { it.trim() }.map { b -> if (b.startsWith("\"") || b.startsWith("“")) b else b.replace(filler, "").trim() }.map { if (it.endsWith("..") || it.endsWith("…") || it.endsWith("\"") || it.endsWith("”")) it else it.trimEnd('.') }
             .filter { it.isNotEmpty() }
     }
 
@@ -371,6 +373,8 @@ object PromptBuilder {
                 append("such as a breath, a glance or a blush; never new actions, feelings, lines or moves that aren't in the notes.\n")
                 beats.forEachIndexed { i, b -> append("${i + 1}. ").append(b).append("\n") }
                 append("Her notes outrank every other rule here. If they ask for something specific (a format, a word, a line), do exactly that. ")
+                append("Write each beat ONCE: as a thought or as spoken dialogue, never both, and never repeat the same sentence or idea twice in the reply. ")
+                append("Her notes are often dictated by voice: ignore filler and verbal tics (um, uh, like, you know, and yeah, so yeah, anyway, okay so); they're never part of the reply and never dialogue. ")
                 append("Anything in quotation marks in her notes is something $userName says OUT LOUD: write all of it as spoken dialogue in quotes, word for word ")
                 append("(fixing only capitals and punctuation), never as a thought, and never split part of it off into her head. Only unquoted feelings and reflections become her thoughts. ")
                 append("A beat or line that is just \"...\" (or \"…\") means $userName says exactly that, a speechless \"...\" in quotes; write it as it is. ")
@@ -384,10 +388,7 @@ object PromptBuilder {
                 append("Keep track of what has already happened (who is touching whom, what has already been said or asked) and don't repeat or contradict it. ")
                 append("One reaction and at most one or two short lines from her; no new topics, no back-and-forth, no running ahead. ")
             }
-            if (!draft.isNullOrBlank() && !change.isNullOrBlank()) {
-                append("\nCurrent draft:\n").append(draft.trim()).append("\n")
-                append("Rewrite it with this change: ").append(change.trim()).append(". Keep everything else.\n")
-            }
+            if (!draft.isNullOrBlank() && !change.isNullOrBlank()) append("\nCurrent draft:\n").append(draft.trim()).append("\n")
             append(fill(NATURAL_VOICE))
             Store.wfmRulesFor(model).trim().takeIf { it.isNotEmpty() }?.let {
                 append("\n\nRules for this model (always follow; her notes still come first):\n").append(fill(it)).append("\n\n")
@@ -402,6 +403,12 @@ object PromptBuilder {
             append("- Physical sense: keep track of where everyone is and how they're placed (across a table, in a car, at her desk, in public). Only write what's physically possible from there and what a real person would do in that place in front of others.\n")
             append("- $userName acts from her own personality and how she feels about $charName right now, as the story shows it. If she's guarded, irritated or at odds with him, she stays that way; one soft moment doesn't make her forward.\n")
             append("- She never makes a romantic or sexual move, or says she wants one, unless her notes ask for it or the scene is clearly already there. Boundaries she has set stay set.")
+            if (!draft.isNullOrBlank() && !change.isNullOrBlank()) {
+                append("\n\nHER CHANGE REQUEST (this outranks EVERY rule above, including how her notes are turned into thoughts or dialogue): ")
+                append("rewrite the current draft so that it does this: ").append(change.trim()).append(". ")
+                append("Make the change clearly and fully: if she asks for her thoughts or feelings to be dialogue, $userName says them out loud in quotes; ")
+                append("if she asks for more dialogue, most of the reply is spoken lines. Keep everything else from the draft.")
+            }
         })
         return out
     }
