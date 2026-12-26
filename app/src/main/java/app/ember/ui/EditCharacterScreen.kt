@@ -79,6 +79,9 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
     var always by rememberSaveable { mutableStateOf(base.always) }
     var fillingAlways by remember { mutableStateOf(false) }
     var alwaysStage by rememberSaveable { mutableStateOf(base.alwaysStage) }
+    var stages by remember { mutableStateOf(base.stages) }
+    var editingStages by remember { mutableStateOf(false) }
+    var makingStages by remember { mutableStateOf(false) }
     var alwaysByStage by remember { mutableStateOf(base.alwaysByStage) }
     var alwaysNotes by remember { mutableStateOf(base.alwaysNotes) }
     var alwaysSharedNotes by rememberSaveable { mutableStateOf(base.alwaysSharedNotes) }
@@ -96,7 +99,7 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
     var improving by remember { mutableStateOf<Triple<String, String, (String) -> Unit>?>(null) }
     fun current() = base.copy(
         name = name, description = description, personality = personality, background = background,
-        openings = openings, example = example, always = always, alwaysStage = alwaysStage, alwaysByStage = alwaysByStage,
+        openings = openings, example = example, always = always, alwaysStage = alwaysStage, alwaysByStage = alwaysByStage, stages = stages,
         alwaysNotes = alwaysNotes, alwaysSharedNotes = alwaysSharedNotes,
         tags = tags, group = groupOn, members = members,
     )
@@ -115,7 +118,7 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
         val c = base.copy(
             name = name.trim(), description = description, personality = personality,
             background = background, openings = openings.ifEmpty { listOf("") }, example = example, always = always,
-            alwaysStage = alwaysStage, alwaysNotes = alwaysNotes, alwaysSharedNotes = alwaysSharedNotes,
+            alwaysStage = alwaysStage, alwaysNotes = alwaysNotes, alwaysSharedNotes = alwaysSharedNotes, stages = stages,
             // A changed personality makes every stage's box out of date; the current one is rewritten below.
             alwaysByStage = if (personality.trim() != base.personality.trim() || members.map { it.about.trim() } != base.members.map { it.about.trim() }) emptyMap()
                 else alwaysByStage + listOfNotNull(alwaysStage?.let { it to always }),
@@ -227,9 +230,31 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
                 placeholder = "One or two lines, shown at the top of the chat.", minLines = 2, maxLines = 4,
                 onImprove = { improving = Triple("Short description", description) { v: String -> description = v } })
             // Relationship stage: tapping one rewrites the Always box for that stage (kept, so switching back is instant).
-            Text("Stage", fontSize = 13.sp, color = EmberColors.TextSoft)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Stage", fontSize = 13.sp, color = EmberColors.TextSoft, modifier = Modifier.weight(1f))
+                if (stages.isNotEmpty()) TextButton(onClick = { editingStages = true }) { Text("Edit stages", fontSize = 13.sp, color = EmberColors.RedSoft) }
+            }
+            if (stages.isEmpty()) {
+                // Characters made before stages existed: write his own from his sheet and arc.
+                OutlinedButton(
+                    enabled = !makingStages && (personality.isNotBlank() || members.any { it.about.isNotBlank() }),
+                    onClick = {
+                        makingStages = true
+                        val snapshot = current()
+                        app.ember.work.Generation.launchQuiet(kotlin.coroutines.EmptyCoroutineContext) {
+                            val got = app.ember.ai.AlwaysFill.makeStages(snapshot)
+                            if (got.isNotEmpty()) stages = got
+                            makingStages = false
+                        }
+                    },
+                    shape = RoundedCornerShape(20.dp),
+                ) { Text(if (makingStages) "Writing his stages…" else if (groupOn) "Make their stages" else "Make his stages", color = EmberColors.Text) }
+                TextButton(onClick = { stages = listOf(app.ember.data.Stage("")); editingStages = true }) {
+                    Text("Or write them myself", fontSize = 13.sp, color = EmberColors.Muted)
+                }
+            }
             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(app.ember.ai.AlwaysFill.STAGES.keys.toList()) { st ->
+                items(stages.map { it.name }.filter { it.isNotBlank() }) { st ->
                     val on = st == alwaysStage
                     Text(
                         st, fontSize = 13.sp, color = if (on) EmberColors.Bg else EmberColors.Text,
@@ -253,12 +278,50 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
                     )
                 }
             }
+            if (editingStages) {
+                var rows by remember { mutableStateOf(stages.ifEmpty { listOf(app.ember.data.Stage("")) }) }
+                AlertDialog(
+                    onDismissRequest = { editingStages = false },
+                    title = { Text("Stages") },
+                    text = {
+                        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("In order. A new chat starts at the first one.", fontSize = 12.sp, color = EmberColors.Muted)
+                            rows.forEachIndexed { i, st ->
+                                Column(Modifier.fillMaxWidth().background(EmberColors.Field, RoundedCornerShape(12.dp)).padding(8.dp)) {
+                                    androidx.compose.material3.OutlinedTextField(st.name, { v -> rows = rows.toMutableList().also { it[i] = st.copy(name = v) } },
+                                        label = { Text("Stage ${i + 1}") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                    androidx.compose.material3.OutlinedTextField(st.meaning, { v -> rows = rows.toMutableList().also { it[i] = st.copy(meaning = v) } },
+                                        label = { Text("How he is with her here") }, maxLines = 4, modifier = Modifier.fillMaxWidth())
+                                    Row {
+                                        TextButton(enabled = i > 0, onClick = { rows = rows.toMutableList().also { val t = it[i]; it[i] = it[i - 1]; it[i - 1] = t } }) { Text("Up") }
+                                        TextButton(enabled = i < rows.lastIndex, onClick = { rows = rows.toMutableList().also { val t = it[i]; it[i] = it[i + 1]; it[i + 1] = t } }) { Text("Down") }
+                                        Spacer(Modifier.weight(1f))
+                                        TextButton(onClick = { rows = rows.filterIndexed { j, _ -> j != i } }) { Text("Remove", color = EmberColors.RedSoft) }
+                                    }
+                                }
+                            }
+                            TextButton(onClick = { rows = rows + app.ember.data.Stage("") }) { Text("+ Add a stage") }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val clean = rows.map { app.ember.data.Stage(it.name.trim(), it.meaning.trim()) }.filter { it.name.isNotBlank() }
+                            // A renamed or removed stage loses its saved box; the rest are kept.
+                            alwaysByStage = alwaysByStage.filterKeys { k -> clean.any { it.name == k } }
+                            if (alwaysStage != null && clean.none { it.name == alwaysStage }) alwaysStage = null
+                            stages = clean; editingStages = false
+                        }) { Text("Save") }
+                    },
+                    dismissButton = { TextButton(onClick = { editingStages = false }) { Text("Cancel") } },
+                    containerColor = EmberColors.Surface,
+                )
+            }
             EmberField(if (alwaysStage != null) "Always · $alwaysStage" else "Always", always, { always = it },
                 placeholder = if (groupOn) "What they do in every reply, e.g. Jace calls her sweetheart and never lets go of her hand"
                     else "What he does in every reply, e.g. clingy, always touching and kissing her, pet names: my sweet baby, my gorgeous thing",
                 minLines = 2, maxLines = 5)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Written from Personality for the stage you pick. A new chat starts at Strangers. Refill rewrites it for this stage.",
+                Text("Written from his sheet for the stage you pick. A new chat starts at his first stage. Refill rewrites it for this stage.",
                     fontSize = 12.sp, color = EmberColors.Dim, modifier = Modifier.weight(1f))
                 TextButton(
                     enabled = !fillingAlways && (personality.isNotBlank() || members.any { it.about.isNotBlank() }),
@@ -266,7 +329,7 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
                         fillingAlways = true
                         val snapshot = current()
                         app.ember.work.Generation.launchQuiet(kotlin.coroutines.EmptyCoroutineContext) {
-                            val st = alwaysStage ?: "Strangers"
+                            val st = alwaysStage ?: stages.firstOrNull()?.name ?: "Strangers"
                             val got = app.ember.ai.AlwaysFill.generate(snapshot, st)
                             if (got != null) { always = got; alwaysStage = st; alwaysByStage = alwaysByStage + (st to got) }
                             fillingAlways = false
@@ -275,11 +338,11 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
                 ) { Text(if (fillingAlways) "Filling…" else "Refill", fontSize = 13.sp) }
             }
             TextButton(onClick = { notesOpen = true }, enabled = !fillingAlways) {
-                val hasNotes = alwaysSharedNotes.isNotBlank() || alwaysNotes[alwaysStage ?: "Strangers"].orEmpty().isNotBlank()
+                val hasNotes = alwaysSharedNotes.isNotBlank() || alwaysNotes[alwaysStage ?: stages.firstOrNull()?.name ?: "Strangers"].orEmpty().isNotBlank()
                 Text(if (hasNotes) "Rewrite with notes… (notes saved)" else "Rewrite with notes…", fontSize = 13.sp, color = EmberColors.RedSoft)
             }
             if (notesOpen) {
-                val st = alwaysStage ?: "Strangers"
+                val st = alwaysStage ?: stages.firstOrNull()?.name ?: "Strangers"
                 var stageNote by remember { mutableStateOf(alwaysNotes[st].orEmpty()) }
                 var sharedNote by remember { mutableStateOf(alwaysSharedNotes) }
                 AlertDialog(

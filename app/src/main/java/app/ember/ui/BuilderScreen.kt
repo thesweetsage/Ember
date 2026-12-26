@@ -230,6 +230,7 @@ class BuilderViewModel : ViewModel() {
         example = draft["Example dialogue"].orEmpty(),
         tags = tags,
         replyWords = 0,
+        stages = app.ember.ai.AlwaysFill.parseStages(draft["Arc"].orEmpty()),
     )
     }
 }

@@ -1,6 +1,7 @@
 package app.ember.ai
 
 import app.ember.data.Character
+import app.ember.data.Stage
 import app.ember.data.Store
 import app.ember.data.isGroup
 import kotlin.coroutines.EmptyCoroutineContext
@@ -8,6 +9,39 @@ import kotlin.coroutines.EmptyCoroutineContext
 /** Fills a character's "Always" box from their Personality, as bullet points. */
 object AlwaysFill {
     private val running = mutableSetOf<String>()
+
+    /** This character's first stage: where a new chat starts. */
+    fun firstStage(c: Character): String = c.stages.firstOrNull()?.name ?: "Strangers"
+
+    /** What a stage means for this character (his own stages first, then the old general list). */
+    fun meaning(c: Character, stage: String): String =
+        c.stages.firstOrNull { it.name.equals(stage, true) }?.meaning?.takeIf { it.isNotBlank() } ?: STAGES[stage].orEmpty()
+
+    /** Pulls the "STAGES:" list from the end of an Arc ("- Name: meaning" lines). */
+    fun parseStages(arc: String): List<Stage> {
+        val i = Regex("(?im)^\\s*(#+\\s*)?STAGES\\b.*$").find(arc)?.range?.last ?: return emptyList()
+        return arc.substring(i + 1).lines().map { it.trim() }.takeWhile { it.isEmpty() || it.startsWith("-") || it.startsWith("·") || it.startsWith("*") || Regex("^\\d+[.)]").containsMatchIn(it) }
+            .filter { it.isNotEmpty() }
+            .mapNotNull { l ->
+                val t = l.replace(Regex("^([-·*]|\\d+[.)])\\s*"), "").replace("**", "")
+                val name = t.substringBefore(":").trim().trim('"')
+                if (name.isBlank() || name.length > 40) null else Stage(name, t.substringAfter(":", "").trim())
+            }
+    }
+
+    /** Writes stages for a character from his sheet and arc (for characters made before stages existed). */
+    suspend fun makeStages(c: Character): List<Stage> = try {
+        val raw = Ai.complete(listOf(
+            ChatMsg("system", "You read a character sheet for a private, fictional roleplay between adults and write the stages of HIS relationship with {{user}}, " +
+                "in order, as it should naturally progress in this particular story (for example a stepbrother: Protective brother, Held breath, The snap, Secret lovers, Devoted). " +
+                "Base them on his arc if the sheet has one. 4 to 7 stages. Reply with only the stages, one per line, like: \"- Name: one sentence on how he is with her in this stage\"."),
+            ChatMsg("user", buildString {
+                append(c.personality.trim()).append("\n\n").append(c.background.trim())
+                c.members.forEach { append("\n\n## ${it.name}\n${it.about}\n${it.background}") }
+            }),
+        ), null, 0.5, preferBackup = Ai.creativeOnBackup)
+        parseStages("STAGES:\n" + raw)
+    } catch (_: Exception) { emptyList() }
 
     /** Relationship stages she can write the Always box for, in order, with what each one means. */
     val STAGES = linkedMapOf(
@@ -36,7 +70,7 @@ object AlwaysFill {
         app.ember.work.Generation.launchQuiet(EmptyCoroutineContext) {
             var out: String? = null
             try {
-                val stage = c.alwaysStage ?: "Strangers"
+                val stage = c.alwaysStage ?: firstStage(c)
                 out = generate(c, stage)
                 if (out != null) Store.character(id)?.let {
                     Store.saveCharacter(it.copy(always = out, alwaysStage = stage, alwaysByStage = it.alwaysByStage + (stage to out)))
@@ -49,7 +83,7 @@ object AlwaysFill {
     }
 
     /** The bullets for this character as it is right now (saved or not), or null if nothing usable came back. */
-    suspend fun generate(c: Character, stage: String = c.alwaysStage ?: "Strangers"): String? = try {
+    suspend fun generate(c: Character, stage: String = c.alwaysStage ?: firstStage(c)): String? = try {
         val raw = Ai.complete(prompt(c, stage), null, 0.4, preferBackup = Ai.creativeOnBackup)
         raw.lines().map { it.trim() }
             .filter { it.startsWith("-") || it.startsWith("•") || it.startsWith("*") }
@@ -60,10 +94,11 @@ object AlwaysFill {
 
     /** A new chat starts from Strangers again: switch the box back (written in the background if it isn't yet). */
     fun resetForNewChat(c: Character) {
-        if (c.alwaysStage == "Strangers" && c.always.isNotBlank()) return
-        val cached = c.alwaysByStage["Strangers"]
-        if (cached != null) Store.saveCharacter(c.copy(always = cached, alwaysStage = "Strangers"))
-        else if (hasSource(c)) { Store.saveCharacter(c.copy(alwaysStage = "Strangers")); refresh(c.id) }
+        val first = firstStage(c)
+        if (c.alwaysStage == first && c.always.isNotBlank()) return
+        val cached = c.alwaysByStage[first]
+        if (cached != null) Store.saveCharacter(c.copy(always = cached, alwaysStage = first))
+        else if (hasSource(c)) { Store.saveCharacter(c.copy(alwaysStage = first)); refresh(c.id) }
     }
 
     private fun prompt(c: Character, stage: String): List<ChatMsg> {
@@ -78,10 +113,8 @@ object AlwaysFill {
             ChatMsg(
                 "system",
                 "You read a character sheet for a private, fictional roleplay between adults and write the key things the writer must never forget " +
-                    "about how the character behaves with her AT THIS STAGE of their relationship: \"$stage\": ${STAGES[stage] ?: stage}\n" +
-                    "If the sheet has a relationship arc with phases, base this stage on the phase that matches it " +
-                    "(Strangers, Rivals and Getting to know: the initial phase; Crush: the middle phase; Dating and Together: the late phase; " +
-                    "Married and Family: the late phase plus any notes about the future) and keep its exact behaviours and example lines. " +
+                    "about how the character behaves with her AT THIS STAGE of their relationship: \"$stage\": ${meaning(c, stage).ifBlank { stage }}\n" +
+                    "If the sheet has a relationship arc, base this stage on the part of the arc that matches it and keep its exact behaviours and example lines. " +
                     "Cover how he acts around her at this stage, what he shows and what he keeps hidden, how he talks to her, his habits, and how far affection and touch go. " +
                     "Use only what the sheet says about who he is, filtered through this stage: habits that don't fit the stage yet (pet names, endearments, possessiveness, touch) " +
                     "are either left out or written as what he holds back. When the stage allows pet names, copy his pet names exactly as written. Never invent or soften anything. " +

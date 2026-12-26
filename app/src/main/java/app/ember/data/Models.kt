@@ -17,6 +17,8 @@ data class Character(
     val always: String = "",
     /** Relationship stage the Always box is written for (null = written before stages existed). */
     val alwaysStage: String? = null,
+    /** This character's own relationship stages, in order (from the builder's Arc, "Make his stages", or her edits). */
+    val stages: List<Stage> = emptyList(),
     /** Always box already written for each stage, so switching back is instant. */
     val alwaysByStage: Map<String, String> = emptyMap(),
     /** Her notes for writing a stage's Always box, kept per stage. */
@@ -61,6 +63,9 @@ data class Message(
 }
 
 data class Pin(val id: String = newId(), val text: String)
+
+/** One relationship stage for a character: its name and what he's like with her in it. */
+data class Stage(val name: String, val meaning: String = "")
 
 /** Auto summary of messages [from, to) of a chat. */
 data class Summary(val id: String = newId(), val from: Int, val to: Int, val text: String)

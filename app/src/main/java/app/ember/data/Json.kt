@@ -26,6 +26,7 @@ object Json {
         .put("personality", c.personality).put("background", c.background)
         .put("openings", JSONArray(c.openings)).put("example", c.example).put("always", c.always)
         .apply { c.alwaysStage?.let { put("alwaysStage", it) } }
+        .put("stages", JSONArray().apply { c.stages.forEach { put(JSONObject().put("name", it.name).put("meaning", it.meaning)) } })
         .put("alwaysByStage", JSONObject().apply { c.alwaysByStage.forEach { (k, v) -> put(k, v) } })
         .put("alwaysNotes", JSONObject().apply { c.alwaysNotes.forEach { (k, v) -> put(k, v) } })
         .put("alwaysSharedNotes", c.alwaysSharedNotes)
@@ -43,6 +44,7 @@ object Json {
             personality = o.str("personality"), background = o.str("background"),
             openings = openings, example = o.str("example"), always = o.str("always"),
             alwaysStage = o.optString("alwaysStage", "").ifBlank { null },
+            stages = o.optJSONArray("stages")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { s -> Stage(s.optString("name"), s.optString("meaning")).takeIf { it.name.isNotBlank() } } } }.orEmpty(),
             alwaysByStage = o.optJSONObject("alwaysByStage")?.let { m -> m.keys().asSequence().associateWith { m.optString(it, "") } }.orEmpty(),
             alwaysNotes = o.optJSONObject("alwaysNotes")?.let { m -> m.keys().asSequence().associateWith { m.optString(it, "") } }.orEmpty(),
             alwaysSharedNotes = o.str("alwaysSharedNotes"),
