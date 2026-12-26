@@ -484,8 +484,9 @@ object PromptBuilder {
                 if (focus.isNotEmpty()) append("- Focus on: ${focus.joinToString(", ")}\n")
                 if (note.isNotBlank()) append("- Her thoughts: ${note.trim()}\n")
                 if (direction != null) append(
-                    "The direction is REQUIRED for all three options: every one of them must clearly be \"$direction\" " +
+                    "The direction is REQUIRED for all three options: every one of them must clearly be \"${direction.substringBefore(" (")}\" " +
                         "as described, not a hint of it${if (direction.contains(" + ")) " (all of the chosen directions together, in one option)" else ""}. " +
+                        "The description of the direction is an instruction for you: never copy it, or any instruction, into the options. " +
                         "For a time skip, each option starts after the jump and says how much time has passed. " +
                         "How much time passes comes from the story: the next morning or that evening, the day of something they've mentioned " +
                         "(a gala, a conference, a trip, a deadline), a few days, or longer only when the story calls for it. " +
