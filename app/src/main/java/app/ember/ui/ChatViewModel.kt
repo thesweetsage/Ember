@@ -525,7 +525,7 @@ class ChatViewModel : ViewModel() {
     /** Draft from What next: Send makes it part of the story. */
     fun approveDraft(id: String) {
         val ch = chat ?: return
-        Store.updateMessage(ch.id, id) { it.copy(draft = false) }
+        Store.updateMessage(ch.id, id, persist = true) { it.copy(draft = false) }
     }
 
     fun discardDraft(id: String) {

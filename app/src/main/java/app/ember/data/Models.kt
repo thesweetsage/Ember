@@ -171,6 +171,8 @@ data class Settings(
     val creativeUseBackup: Boolean = true,
     /** A specific OpenRouter model for Write for me ("" = use the backup/main choice above). */
     val wfmModel: String = "",
+    /** Which model Build with AI uses: "" = default (backup for building, main for the opening), "main", "backup", or an OpenRouter model id. */
+    val builderModel: String = "",
     /** Optional prices per million tokens, in euros, for the cost counter. */
     val priceIn: Double = 0.0,
     val priceOut: Double = 0.0,

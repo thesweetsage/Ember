@@ -19,9 +19,17 @@ object Ai {
      * Streams a reply. With [preferBackup] the backup model writes first and the main one is the fallback;
      * otherwise the main model writes and the backup takes over if it refuses.
      */
-    suspend fun stream(prompt: List<ChatMsg>, maxTokens: Int?, temperature: Double, preferBackup: Boolean = false, onText: (String) -> Unit): String {
+    suspend fun stream(
+        prompt: List<ChatMsg>, maxTokens: Int?, temperature: Double, preferBackup: Boolean = false,
+        model: String? = null, onText: (String) -> Unit,
+    ): String {
         check()
-        val (firstEp, secondEp) = if (preferBackup && Store.backupReady) backup() to main() else main() to backup()
+        // A chosen model (e.g. the builder's picker) writes first on the main provider; the backup is still the safety net.
+        val (firstEp, secondEp) = when {
+            !model.isNullOrBlank() -> main().copy(model = model) to backup()
+            preferBackup && Store.backupReady -> backup() to main()
+            else -> main() to backup()
+        }
         suspend fun runOn(ep: Endpoint): String {
             val buf = StringBuilder()
             LlmClient.stream(ep, prompt, maxTokens, temperature).collect { ev ->

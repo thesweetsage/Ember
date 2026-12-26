@@ -2,6 +2,11 @@ package app.ember.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -138,7 +143,12 @@ class BuilderViewModel : ViewModel() {
         busy = true; error = null
         job = viewModelScope.launch {
             try {
-                Ai.stream(prompt, null, 1.0, preferBackup = Ai.creativeOnBackup && !openingPhase) { t -> messages = messages.toMutableList().also { if (idx < it.size) it[idx] = BuildMsg(false, t) } }
+                val bm = Store.settings.builderModel
+                Ai.stream(
+                    prompt, null, 1.0,
+                    preferBackup = when (bm) { "backup" -> Store.backupReady; "main" -> false; "" -> Ai.creativeOnBackup && !openingPhase; else -> false },
+                    model = bm.takeIf { it.isNotBlank() && it != "main" && it != "backup" },
+                ) { t -> messages = messages.toMutableList().also { if (idx < it.size) it[idx] = BuildMsg(false, t) } }
             } catch (e: CancellationException) {
                 // stopped
             } catch (e: Exception) {
@@ -229,6 +239,7 @@ private val QUICK_GROUP = listOf(
 )
 private val QUICK = listOf("Give me 3 concepts", "Next section", "More detail", "Make it darker", "Make it softer", "Start the opening message")
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BuilderScreen(buildId: String?, onBack: () -> Unit, openEditor: () -> Unit) {
     val vm: BuilderViewModel = viewModel()
@@ -248,6 +259,7 @@ fun BuilderScreen(buildId: String?, onBack: () -> Unit, openEditor: () -> Unit) 
     // Group build: a plain Personality/Background waiting for her to say whose it is ("p"/"b" to text).
     var assigning by remember { mutableStateOf<Pair<String, String>?>(null) }
     var newName by remember { mutableStateOf("") }
+    var rewriting by remember { mutableStateOf<String?>(null) }
     assigning?.let { (kind, text) ->
         AlertDialog(
             onDismissRequest = { assigning = null; newName = "" },
@@ -280,241 +292,250 @@ fun BuilderScreen(buildId: String?, onBack: () -> Unit, openEditor: () -> Unit) 
         if (total > 0) listState.scrollToItem(total - 1, Int.MAX_VALUE / 4)
     }
 
-    Scaffold(
-        containerColor = EmberColors.Bg,
-        topBar = {
-            EmberTopBar("Build with AI", tryLeave) {
-                TextButton(onClick = { pickTags = true }) { Text("Tags (${vm.tags.size})", color = EmberColors.RedSoft) }
-            }
-        },
-    ) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).navigationBarsPadding().imePadding()) {
-            // Progress through the sections
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                val people = vm.people
-                val steps = if (vm.groupBuild) listOf(
-                    "Name", "Short description",
-                    if (people.isEmpty()) "Characters" else "Characters: " + people.joinToString(", "),
-                    "How they are together", "Their world", "Example dialogue", "Opening message", "Tags",
-                ) else CreativePrompts.SECTIONS
-                item {
-                    Row(
-                        Modifier.clip(RoundedCornerShape(14.dp)).background(EmberColors.Field)
-                            .clickable { vm.setSeveral(!vm.groupBuild) }.padding(horizontal = 10.dp, vertical = 6.dp),
-                    ) { Text(if (vm.groupBuild) "Several characters ⇄" else "One character ⇄", fontSize = 12.sp, color = Color.White) }
-                }
-                items(steps) { s ->
-                    val done = when {
-                        s.startsWith("Characters") -> people.size >= 2
-                        s == "How they are together" -> vm.draft.containsKey("Personality")
-                        s == "Their world" -> vm.draft.containsKey("Background")
-                        else -> vm.draft.containsKey(s) || (s == "Tags" && vm.tags.isNotEmpty())
-                    }
-                    Row(
-                        Modifier.clip(RoundedCornerShape(14.dp)).background(if (done) EmberColors.Red else EmberColors.Field)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (done) { Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(13.dp)); Spacer(Modifier.width(4.dp)) }
-                        Text(s, fontSize = 12.sp, color = if (done) Color.White else EmberColors.Muted)
-                    }
-                }
-            }
+    // Calmer palette for the builder (approved mockup): warm greys, cream text, gold for picks, green for sections in use.
+    val bBg = Color(0xFF1B1211); val bBubble = Color(0xFF271C1B); val bMe = Color(0xFF3A2A28)
+    val bChip = Color(0xFF2B201F); val bCream = Color(0xFFEFE6E2); val bMuted = Color(0xFFA8958F)
+    val bDoneBg = Color(0xFF26302A); val bDone = Color(0xFFB9D3BF)
+    var modelMenu by remember { mutableStateOf(false) }
+    var pickingModel by remember { mutableStateOf(false) }
+    val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
 
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (vm.messages.isEmpty()) {
-                    item {
-                        Column(
-                            Modifier.fillMaxWidth().background(EmberColors.Surface, RoundedCornerShape(16.dp)).padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text("Tell me what you'd like", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Describe the kind of character, a setting, a job, a kink, or just pick tags. I'll ask a few questions you can answer with a tap, " +
-                                    "offer three concepts, then we'll write him section by section, in full detail. Tap \"Use\" on each section you like.",
-                                fontSize = 14.sp, color = EmberColors.Muted, lineHeight = 20.sp,
-                            )
-                        }
-                    }
-                }
-                itemsIndexed(vm.messages) { i, m ->
-                    if (m.fromUser) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                            Text(
-                                m.text, fontSize = 15.sp, lineHeight = 21.sp,
-                                modifier = Modifier.widthIn(max = 300.dp).background(EmberColors.Field, RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp)).padding(12.dp),
-                            )
-                        }
-                    } else {
-                        val streaming = vm.busy && i == vm.messages.lastIndex
-                        val isLast = i == vm.messages.lastIndex
-                        val parts = CreativePrompts.parseBuilder(m.text)
-                        val asks = parts.filter { it.section.equals("Ask", true) }.mapNotNull { CreativePrompts.parseAsk(it.text) }
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (m.text.isEmpty()) Text("…", color = EmberColors.Muted)
-                            var askIndex = 0
-                            parts.forEach { part ->
-                                val sec = part.section
-                                when {
-                                    sec.equals("Ask", true) -> {
-                                        val ask = CreativePrompts.parseAsk(part.text)
-                                        val key = "$i:${askIndex++}"
-                                        if (ask != null) AskCard(
-                                            ask, picked = picks[key].orEmpty(), enabled = isLast && !vm.busy,
-                                            onToggle = { opt ->
-                                                val cur = picks[key].orEmpty()
-                                                picks[key] = if (ask.multi) (if (opt in cur) cur - opt else cur + opt) else setOf(opt)
-                                                // One single-choice question: a tap is the answer, like a quick reply.
-                                                if (!ask.multi && asks.size == 1 && own[key].isNullOrBlank()) {
-                                                    vm.send(opt); picks.clear(); own.clear()
-                                                }
-                                            },
-                                            own = own[key].orEmpty(), onOwn = { own[key] = it },
-                                        )
-                                    }
-                                    sec != null && Regex("^(Personality|Background)\\s*:\\s*\\S", RegexOption.IGNORE_CASE).containsMatchIn(sec) -> {
-                                        // One person's own Personality or Background ("Background: Jace").
-                                        val kind = sec.substringBefore(':').trim().lowercase()
-                                        val who = sec.substringAfter(':').trim()
-                                        val body = CreativePrompts.cleanSection(part.text)
-                                        val key = (if (kind == "personality") "MemberP: " else "MemberB: ") + who
-                                        SectionCard("$who's $kind", body, streaming, accepted = vm.draft[key] == body,
-                                            alternatives = listOf("Use for another character…" to { assigning = (if (kind == "personality") "p" else "b") to body })) { vm.accept(key, body) }
-                                    }
-                                    sec != null && (sec.startsWith("Member", true) ||
-                                        (sec.equals("Personality", true) && parts.count { it.section.equals("Personality", true) } > 1)) -> {
-                                        // One person's whole sheet: split into their personality and background when used.
-                                        val (who, body) = memberOf(sec, CreativePrompts.cleanSection(part.text))
-                                        val key = "Member: $who"
-                                        SectionCard("$who's sheet", body, streaming, accepted = vm.draft[key] == body) {
-                                            vm.accept(key, body)
-                                        }
-                                    }
-                                    sec != null && (sec.equals("Together", true) || sec.equals("How they are together", true)) -> {
-                                        val clean = CreativePrompts.cleanSection(part.text)
-                                        SectionCard("How they are together", clean, streaming, accepted = vm.draft["Personality"] == clean) { vm.accept("Personality", clean) }
-                                    }
-                                    sec != null && (sec.equals("Shared world", true) || sec.equals("Their world", true) || sec.equals("Their world and background", true)) -> {
-                                        val clean = CreativePrompts.cleanSection(part.text)
-                                        SectionCard("Their world and background", clean, streaming, accepted = vm.draft["Background"] == clean) { vm.accept("Background", clean) }
-                                    }
-                                    sec != null && CreativePrompts.SECTIONS.any { it.equals(sec, true) } -> {
-                                        val clean = CreativePrompts.cleanSection(part.text)
-                                        val isP = sec.equals("Personality", true)
-                                        val isB = sec.equals("Background", true)
-                                        val isName = sec.equals("Name", true)
-                                        if (vm.groupBuild && (isP || isB)) {
-                                            // In a group, a plain Personality or Background is almost always one character's: she picks whose.
-                                            val kind = if (isP) "personality" else "background"
-                                            val owner = vm.people.firstOrNull { vm.draft[(if (isP) "MemberP: " else "MemberB: ") + it] == clean }
-                                            val alt = vm.people.filter { it != owner }.map { who ->
-                                                "Use as $who's $kind" to { vm.accept((if (isP) "MemberP: " else "MemberB: ") + who, clean) }
-                                            } + listOf(
-                                                "Use for a new character…" to { assigning = (if (isP) "p" else "b") to clean },
-                                                (if (isP) "Use as how they are together" else "Use as their world and background") to { vm.accept(sec, clean) },
-                                            )
-                                            SectionCard(
-                                                if (owner != null) "$owner's $kind" else sec, clean, streaming,
-                                                accepted = owner != null || vm.draft[sectionKey(sec)] == clean, alternatives = alt,
-                                                useLabel = if (owner != null) null else "Choose the character…",
-                                                onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(clean)) },
-                                            ) { if (owner == null) assigning = (if (isP) "p" else "b") to clean }
-                                        } else if (vm.groupBuild && isName) {
-                                            // A character's name in a group: add them as a character, or use it as the group's name.
-                                            val nm = clean.lines().firstOrNull()?.trim()?.trim('*', '"').orEmpty()
-                                            SectionCard(
-                                                "Name", clean, streaming, accepted = vm.people.contains(nm),
-                                                alternatives = listOf("Use as the group's name" to { vm.accept("Name", clean) }),
-                                                useLabel = "Add $nm as a character",
-                                                onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(clean)) },
-                                            ) { vm.accept("MemberN: $nm", "") }
-                                        } else SectionCard(sec, clean, streaming, accepted = vm.draft[sectionKey(sec)] == clean,
-                                            onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(clean)) }) {
-                                            vm.accept(sec, clean)
-                                        }
-                                    }
-                                    else -> if (part.text.isNotBlank()) Column {
-                                        Text(
-                                            formatStory(part.text), fontSize = 15.sp, lineHeight = 21.sp,
-                                            modifier = Modifier.widthIn(max = 340.dp).background(EmberColors.Surface, RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp)).padding(12.dp),
-                                        )
-                                        if (!streaming) TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(part.text.trim())) }) {
-                                            Text("Copy", fontSize = 12.sp, color = EmberColors.TextSoft)
-                                        }
-                                    }
-                                }
-                            }
-                            // Several questions (or a multi-pick): send all answers together.
-                            if (isLast && !streaming && asks.isNotEmpty() && (asks.size > 1 || asks.any { it.multi } || own.values.any { it.isNotBlank() })) {
-                                val answer = asks.mapIndexedNotNull { j, a ->
-                                    val key = "$i:$j"
-                                    val chosen = picks[key].orEmpty().toList() + listOfNotNull(own[key]?.trim()?.takeIf { it.isNotEmpty() })
-                                    if (chosen.isEmpty()) null else "${a.question} ${chosen.joinToString(", ")}"
-                                }
-                                Button(
-                                    onClick = { vm.send(answer.joinToString("\n")); picks.clear(); own.clear() },
-                                    enabled = answer.isNotEmpty() && !vm.busy,
-                                    modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(23.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = EmberColors.Red),
-                                ) { Text(if (answer.size < asks.size) "Send answers (${answer.size} of ${asks.size})" else "Send answers", fontWeight = FontWeight.SemiBold) }
-                            }
-                        }
-                    }
-                }
-                vm.error?.let { item { Text(it, color = EmberColors.RedSoft, fontSize = 13.sp) } }
+    Column(Modifier.fillMaxSize().background(bBg).statusBarsPadding().navigationBarsPadding().imePadding()) {
+        // Compact header: back, name, model, tags, open in editor.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = tryLeave, modifier = Modifier.size(40.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = bCream) }
+            Text(
+                vm.draft["Name"]?.lines()?.firstOrNull()?.trim()?.trim('*', '"')?.takeIf { it.isNotBlank() } ?: "Build with AI",
+                fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = bCream, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            val s = Store.settings
+            val modelLabel = when (s.builderModel) {
+                "" -> "Default"; "main" -> s.model.substringAfter('/'); "backup" -> s.backupModel.substringAfter('/')
+                else -> s.builderModel.substringAfter('/')
             }
-
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(if (vm.groupBuild) QUICK_GROUP else QUICK) { q -> TagChip(q, on = false) { if (!vm.busy) vm.send(q) } }
+            Box {
+                Text("$modelLabel ▾", fontSize = 11.sp, color = bMuted, maxLines = 1,
+                    modifier = Modifier.widthIn(max = 120.dp).clip(RoundedCornerShape(10.dp)).background(bChip).clickable { modelMenu = true }
+                        .padding(horizontal = 8.dp, vertical = 4.dp))
+                androidx.compose.material3.DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("Default (backup builds, main writes the opening)") },
+                        onClick = { modelMenu = false; Store.updateSettings(s.copy(builderModel = "")) })
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("${s.model.substringAfter('/')} (main)") },
+                        onClick = { modelMenu = false; Store.updateSettings(s.copy(builderModel = "main")) })
+                    if (Store.backupReady) androidx.compose.material3.DropdownMenuItem(text = { Text("${s.backupModel} (backup)") },
+                        onClick = { modelMenu = false; Store.updateSettings(s.copy(builderModel = "backup")) })
+                    if (s.baseUrl.contains("openrouter", ignoreCase = true)) androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Another OpenRouter model…", color = EmberColors.RedSoft) },
+                        onClick = { modelMenu = false; pickingModel = true })
+                }
             }
-
+            Spacer(Modifier.width(4.dp))
+            Text("Tags ${vm.tags.size}", fontSize = 11.sp, color = bMuted,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(bChip).clickable { pickTags = true }.padding(horizontal = 8.dp, vertical = 4.dp))
             if (vm.draft.containsKey("Name")) {
-                Button(
-                    onClick = {
+                Spacer(Modifier.width(4.dp))
+                Text("Editor", fontSize = 11.sp, color = bBg, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(bCream).clickable {
                         Store.editorDraft = vm.toCharacter()
                         Store.editorDraftBuildId = vm.sessionId
                         openEditor()
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).height(46.dp),
-                    shape = RoundedCornerShape(23.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = EmberColors.Red),
-                ) { Text("Open in editor (" + vm.draft.keys.count { !it.startsWith("Member") } + " sections" +
-                    vm.people.size.let { n -> if (n > 0) ", $n characters" else "" } + " ready)", fontWeight = FontWeight.SemiBold) }
+                    }.padding(horizontal = 8.dp, vertical = 4.dp))
             }
+            Spacer(Modifier.width(6.dp))
+        }
 
-            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom) {
-                TextField(
-                    value = input, onValueChange = { input = it },
-                    trailingIcon = { MicButton({ input = appendDictation(input, it) }) },
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                    maxLines = 4,
-                    placeholder = { Text("e.g. a priest and an atheist, dominant, pet play", color = EmberColors.Dim) },
-                    colors = fieldColors(), shape = RoundedCornerShape(26.dp),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                )
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier.size(52.dp).clip(CircleShape).background(EmberColors.Red).clickable {
-                        if (vm.busy) vm.stop() else { vm.send(input); input = "" }
-                    },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (vm.busy) Icon(Icons.Filled.Stop, "Stop", tint = Color.White)
-                    else Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = Color.White)
-                }
+        // Steps: green when used, cream for the one being written now.
+        LazyRow(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            val people = vm.people
+            val steps = if (vm.groupBuild) listOf(
+                "Name", "Short description",
+                if (people.isEmpty()) "Characters" else "Characters: " + people.joinToString(", "),
+                "How they are together", "Their world", "Example dialogue", "Opening message", "Tags",
+            ) else CreativePrompts.SECTIONS
+            fun isDone(s: String) = when {
+                s.startsWith("Characters") -> people.size >= 2
+                s == "How they are together" -> vm.draft.containsKey("Personality")
+                s == "Their world" -> vm.draft.containsKey("Background")
+                else -> vm.draft.containsKey(s) || (s == "Tags" && vm.tags.isNotEmpty())
+            }
+            val current = steps.firstOrNull { !isDone(it) }
+            item {
+                Text(if (vm.groupBuild) "Several characters ⇄" else "One character ⇄", fontSize = 11.sp, color = bMuted,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(bChip).clickable { vm.setSeveral(!vm.groupBuild) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp))
+            }
+            items(steps) { s ->
+                val done = isDone(s); val now = s == current
+                Text((if (done) "✓ " else "") + s, fontSize = 11.sp,
+                    color = when { done -> bDone; now -> bBg; else -> bMuted },
+                    fontWeight = if (now) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(when { done -> bDoneBg; now -> bCream; else -> bChip })
+                        .padding(horizontal = 8.dp, vertical = 4.dp))
             }
         }
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (vm.messages.isEmpty()) {
+                item {
+                    Column(Modifier.fillMaxWidth().background(bBubble, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Tell me what you'd like", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = bCream)
+                        Text("Describe the character, a setting, a dynamic, a kink, or pick tags. I'll ask a few quick questions, offer concepts, " +
+                            "then write him section by section. Tap Use on each section you like.", fontSize = 13.sp, color = bMuted, lineHeight = 18.sp)
+                    }
+                }
+            }
+            itemsIndexed(vm.messages) { i, m ->
+                if (m.fromUser) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                        Text(m.text, fontSize = 13.5.sp, lineHeight = 19.sp, color = bCream,
+                            modifier = Modifier.widthIn(max = 290.dp).background(bMe, RoundedCornerShape(14.dp, 14.dp, 4.dp, 14.dp)).padding(horizontal = 11.dp, vertical = 8.dp))
+                    }
+                } else {
+                    val streaming = vm.busy && i == vm.messages.lastIndex
+                    val isLast = i == vm.messages.lastIndex
+                    val parts = CreativePrompts.parseBuilder(m.text)
+                    val asks = parts.filter { it.section.equals("Ask", true) }.mapNotNull { CreativePrompts.parseAsk(it.text) }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (m.text.isEmpty()) Text("…", color = bMuted)
+                        parts.forEach { part ->
+                            val sec = part.section
+                            when {
+                                sec.equals("Ask", true) -> Unit // all questions are shown together below, one at a time
+                                sec != null && Regex("^(Personality|Background)\\s*:\\s*\\S", RegexOption.IGNORE_CASE).containsMatchIn(sec) -> {
+                                    val kind = sec.substringBefore(':').trim().lowercase()
+                                    val who = sec.substringAfter(':').trim()
+                                    val body = CreativePrompts.cleanSection(part.text)
+                                    val key = (if (kind == "personality") "MemberP: " else "MemberB: ") + who
+                                    SectionCard("$who's $kind", body, streaming, accepted = vm.draft[key] == body,
+                                        alternatives = listOf("Use for another character…" to { assigning = (if (kind == "personality") "p" else "b") to body }),
+                                        onRewrite = { rewriting = "$who's $kind" }) { vm.accept(key, body) }
+                                }
+                                sec != null && (sec.startsWith("Member", true) ||
+                                    (sec.equals("Personality", true) && parts.count { it.section.equals("Personality", true) } > 1)) -> {
+                                    val (who, body) = memberOf(sec, CreativePrompts.cleanSection(part.text))
+                                    val key = "Member: $who"
+                                    SectionCard("$who's sheet", body, streaming, accepted = vm.draft[key] == body, onRewrite = { rewriting = "$who's sheet" }) { vm.accept(key, body) }
+                                }
+                                sec != null && (sec.equals("Together", true) || sec.equals("How they are together", true)) -> {
+                                    val clean = CreativePrompts.cleanSection(part.text)
+                                    SectionCard("How they are together", clean, streaming, accepted = vm.draft["Personality"] == clean,
+                                        onRewrite = { rewriting = "How they are together" }) { vm.accept("Personality", clean) }
+                                }
+                                sec != null && (sec.equals("Shared world", true) || sec.equals("Their world", true) || sec.equals("Their world and background", true)) -> {
+                                    val clean = CreativePrompts.cleanSection(part.text)
+                                    SectionCard("Their world and background", clean, streaming, accepted = vm.draft["Background"] == clean,
+                                        onRewrite = { rewriting = "Their world" }) { vm.accept("Background", clean) }
+                                }
+                                sec != null && CreativePrompts.SECTIONS.any { it.equals(sec, true) } -> {
+                                    val clean = CreativePrompts.cleanSection(part.text)
+                                    val isP = sec.equals("Personality", true)
+                                    val isB = sec.equals("Background", true)
+                                    val isName = sec.equals("Name", true)
+                                    if (vm.groupBuild && (isP || isB)) {
+                                        val kind = if (isP) "personality" else "background"
+                                        val owner = vm.people.firstOrNull { vm.draft[(if (isP) "MemberP: " else "MemberB: ") + it] == clean }
+                                        val alt = vm.people.filter { it != owner }.map { who ->
+                                            "Use as $who's $kind" to { vm.accept((if (isP) "MemberP: " else "MemberB: ") + who, clean) }
+                                        } + listOf(
+                                            "Use for a new character…" to { assigning = (if (isP) "p" else "b") to clean },
+                                            (if (isP) "Use as how they are together" else "Use as their world and background") to { vm.accept(sec, clean) },
+                                        )
+                                        SectionCard(if (owner != null) "$owner's $kind" else sec, clean, streaming,
+                                            accepted = owner != null || vm.draft[sectionKey(sec)] == clean, alternatives = alt,
+                                            useLabel = if (owner != null) null else "Choose the character…", onRewrite = { rewriting = sec },
+                                        ) { if (owner == null) assigning = (if (isP) "p" else "b") to clean }
+                                    } else if (vm.groupBuild && isName) {
+                                        val nm = clean.lines().firstOrNull()?.trim()?.trim('*', '"').orEmpty()
+                                        SectionCard("Name", clean, streaming, accepted = vm.people.contains(nm),
+                                            alternatives = listOf("Use as the group's name" to { vm.accept("Name", clean) }),
+                                            useLabel = "Add $nm as a character") { vm.accept("MemberN: $nm", "") }
+                                    } else SectionCard(sec, clean, streaming, accepted = vm.draft[sectionKey(sec)] == clean,
+                                        onRewrite = { rewriting = sec }) { vm.accept(sec, clean) }
+                                }
+                                else -> if (part.text.isNotBlank()) Column {
+                                    Text(formatStory(part.text), fontSize = 13.5.sp, lineHeight = 19.sp, color = bCream,
+                                        modifier = Modifier.widthIn(max = 320.dp).background(bBubble, RoundedCornerShape(14.dp, 14.dp, 14.dp, 4.dp))
+                                            .padding(horizontal = 11.dp, vertical = 8.dp))
+                                    if (!streaming) Text("Copy", fontSize = 11.sp, color = bMuted,
+                                        modifier = Modifier.padding(start = 6.dp, top = 2.dp).clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(part.text.trim())) })
+                                }
+                            }
+                        }
+                        // Questions: one card, one question at a time (like Claude's), sent together at the end.
+                        if (asks.isNotEmpty() && !streaming) AskFlow(asks, enabled = isLast && !vm.busy) { answer -> vm.send(answer) }
+                    }
+                }
+            }
+            vm.error?.let { item { Text(it, color = EmberColors.RedSoft, fontSize = 13.sp) } }
+        }
+
+        // Quick replies hide while typing, so the chat stays visible above the keyboard.
+        if (!imeOpen) LazyRow(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            items(if (vm.groupBuild) QUICK_GROUP else QUICK) { q ->
+                Text(q, fontSize = 11.5.sp, color = bMuted,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(bChip).clickable(enabled = !vm.busy) { vm.send(q) }
+                        .padding(horizontal = 9.dp, vertical = 5.dp))
+            }
+        }
+
+        // Slim reply box.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.text.BasicTextField(
+                value = input, onValueChange = { input = it }, maxLines = 4,
+                textStyle = androidx.compose.ui.text.TextStyle(color = bCream, fontSize = 14.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(bCream),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    Row(Modifier.background(bBubble, RoundedCornerShape(20.dp)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                            if (input.isEmpty()) Text("Message…", color = bMuted, fontSize = 14.sp)
+                            inner()
+                        }
+                        MicButton({ input = appendDictation(input, it) })
+                    }
+                },
+            )
+            Spacer(Modifier.width(6.dp))
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(EmberColors.Red).clickable {
+                    if (vm.busy) vm.stop() else if (input.isNotBlank()) { vm.send(input); input = "" }
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (vm.busy) Icon(Icons.Filled.Stop, "Stop", tint = Color.White, modifier = Modifier.size(20.dp))
+                else Icon(Icons.Filled.ArrowUpward, "Send", tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+
+    if (pickingModel) {
+        ModelPicker(Store.settings.builderModel, onPick = { id, _, _ ->
+            Store.updateSettings(Store.settings.copy(builderModel = id)); pickingModel = false
+        }, onDismiss = { pickingModel = false })
+    }
+    rewriting?.let { what ->
+        var note by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { rewriting = null },
+            title = { Text("Rewrite $what") },
+            text = {
+                TextField(value = note, onValueChange = { note = it }, maxLines = 5,
+                    placeholder = { Text("What to change", color = EmberColors.Dim) },
+                    trailingIcon = { MicButton({ note = appendDictation(note, it) }) },
+                    colors = fieldColors(), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+            },
+            confirmButton = { TextButton(enabled = note.isNotBlank(), onClick = { vm.send("Rewrite the $what section: ${note.trim()}"); rewriting = null }) { Text("Rewrite") } },
+            dismissButton = { TextButton(onClick = { rewriting = null }) { Text("Cancel") } },
+            containerColor = EmberColors.Surface,
+        )
     }
 
     if (pickTags) {
@@ -561,60 +582,108 @@ private fun memberOf(section: String, text: String): Pair<String, String> {
 private fun SectionCard(
     title: String, text: String, streaming: Boolean, accepted: Boolean,
     alternatives: List<Pair<String, () -> Unit>> = emptyList(), useLabel: String? = null,
-    onCopy: (() -> Unit)? = null, onUse: () -> Unit,
+    onCopy: (() -> Unit)? = null, onRewrite: (() -> Unit)? = null, onUse: () -> Unit,
 ) {
     val clip = androidx.compose.ui.platform.LocalClipboardManager.current
     val copy = onCopy ?: { clip.setText(androidx.compose.ui.text.AnnotatedString(text)) }
+    val cream = Color(0xFFEFE6E2); val chip = Color(0xFF2B201F); val muted = Color(0xFFA8958F)
     Column(
-        Modifier.fillMaxWidth().background(EmberColors.Surface, RoundedCornerShape(16.dp))
-            .border(1.5.dp, if (accepted) EmberColors.Red else EmberColors.Outline, RoundedCornerShape(16.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().background(Color(0xFF231918), RoundedCornerShape(14.dp))
+            .border(0.5.dp, if (accepted) Color(0xFF4E6B57) else Color(0xFF3B2D2B), RoundedCornerShape(14.dp)).padding(12.dp),
     ) {
-        Text(title.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EmberColors.RedSoft, letterSpacing = 1.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = cream, modifier = Modifier.weight(1f))
+            if (accepted) Text("✓ In use", fontSize = 11.sp, color = Color(0xFFB9D3BF))
+        }
         Spacer(Modifier.height(6.dp))
         androidx.compose.foundation.text.selection.SelectionContainer {
-            Text(formatStory(text), fontSize = 15.sp, lineHeight = 22.sp)
+            Text(formatStory(text), fontSize = 13.5.sp, lineHeight = 19.sp, color = Color(0xFFD8CCC8))
         }
         if (!streaming) {
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onUse, modifier = Modifier.weight(1f, fill = false)) {
-                    Text(useLabel ?: if (accepted) "✓ Using this (tap to use again)" else "Use as $title", color = if (accepted && useLabel == null) EmberColors.Muted else EmberColors.RedSoft)
-                }
-                TextButton(onClick = copy) { Text("Copy", color = EmberColors.TextSoft) }
+            Spacer(Modifier.height(8.dp))
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val primary = useLabel ?: if (accepted) "Use again" else "Use"
+                Text(primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (accepted && useLabel == null) cream else Color(0xFF1B1211),
+                    modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(if (accepted && useLabel == null) chip else cream)
+                        .clickable { onUse() }.padding(horizontal = 10.dp, vertical = 5.dp))
+                Text("Copy", fontSize = 12.sp, color = cream,
+                    modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(chip).clickable { copy() }.padding(horizontal = 10.dp, vertical = 5.dp))
+                if (onRewrite != null) Text("Rewrite…", fontSize = 12.sp, color = cream,
+                    modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(chip).clickable { onRewrite() }.padding(horizontal = 10.dp, vertical = 5.dp))
             }
             alternatives.forEach { (label, action) ->
-                TextButton(onClick = action) { Text(label, color = EmberColors.TextSoft) }
+                Text(label, fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 6.dp).clickable { action() })
             }
         }
     }
 }
 
-/** One question from the builder with tappable answers and room for your own. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/** The builder's questions in one card, one at a time (like Claude's): tap an answer or type your own, Skip or Next, then all answers go together. */
 @Composable
-private fun AskCard(ask: CreativePrompts.Ask, picked: Set<String>, enabled: Boolean, onToggle: (String) -> Unit, own: String, onOwn: (String) -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().background(EmberColors.Surface, RoundedCornerShape(16.dp))
-            .border(1.dp, EmberColors.Outline, RoundedCornerShape(16.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(ask.question, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)
-        if (ask.multi) Text("Pick any", fontSize = 12.sp, color = EmberColors.Muted)
-        ask.options.forEach { opt ->
-            val on = opt in picked
-            Text(
-                opt, fontSize = 14.sp, lineHeight = 19.sp,
-                color = if (on) EmberColors.Bg else EmberColors.Text,
-                modifier = Modifier.fillMaxWidth()
-                    .background(if (on) EmberColors.Text else EmberColors.Field, RoundedCornerShape(12.dp))
-                    .clickable(enabled = enabled) { onToggle(opt) }.padding(horizontal = 12.dp, vertical = 10.dp),
-            )
+private fun AskFlow(asks: List<CreativePrompts.Ask>, enabled: Boolean, onSubmit: (String) -> Unit) {
+    var step by remember(asks) { mutableStateOf(0) }
+    val picks = remember(asks) { androidx.compose.runtime.mutableStateMapOf<Int, Set<String>>() }
+    val own = remember(asks) { androidx.compose.runtime.mutableStateMapOf<Int, String>() }
+    var typing by remember(asks, step) { mutableStateOf(false) }
+    var sent by remember(asks) { mutableStateOf(false) }
+    val cream = Color(0xFFEFE6E2); val muted = Color(0xFFA8958F); val line = Color(0xFF3B2D2B)
+    val gold = Color(0xFFC9A76A); val goldBg = Color(0xFF2C2418)
+    val ask = asks[step.coerceIn(0, asks.lastIndex)]
+    fun submit() {
+        val answer = asks.mapIndexedNotNull { j, a ->
+            val chosen = picks[j].orEmpty().toList() + listOfNotNull(own[j]?.trim()?.takeIf { it.isNotEmpty() })
+            if (chosen.isEmpty()) null else if (asks.size == 1) chosen.joinToString(", ") else "${a.question} ${chosen.joinToString(", ")}"
         }
-        if (enabled) TextField(
-            value = own, onValueChange = onOwn, maxLines = 3,
-            placeholder = { Text("Or your own answer", color = EmberColors.Dim, fontSize = 14.sp) },
-            modifier = Modifier.fillMaxWidth(), colors = fieldColors(), shape = RoundedCornerShape(12.dp),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        )
+        if (answer.isNotEmpty()) { sent = true; onSubmit(answer.joinToString("\n")) }
+    }
+    fun next() { if (step < asks.lastIndex) step++ else submit() }
+    Column(
+        Modifier.fillMaxWidth().background(Color(0xFF231918), RoundedCornerShape(14.dp)).border(0.5.dp, line, RoundedCornerShape(14.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text((if (asks.size > 1) "Question ${step + 1} of ${asks.size} · " else "") + if (ask.multi) "pick any" else "pick one", fontSize = 11.sp, color = muted)
+        Text(ask.question, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = cream, lineHeight = 19.sp)
+        ask.options.forEach { opt ->
+            val on = opt in picks[step].orEmpty()
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(if (on) goldBg else Color.Transparent)
+                    .border(0.5.dp, if (on) gold else line, RoundedCornerShape(9.dp))
+                    .clickable(enabled = enabled && !sent) {
+                        val cur = picks[step].orEmpty()
+                        picks[step] = if (ask.multi) (if (opt in cur) cur - opt else cur + opt) else setOf(opt)
+                    }.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(12.dp).clip(if (ask.multi) RoundedCornerShape(3.dp) else CircleShape)
+                    .background(if (on) gold else Color.Transparent).border(1.5.dp, if (on) gold else muted, if (ask.multi) RoundedCornerShape(3.dp) else CircleShape))
+                Spacer(Modifier.width(8.dp))
+                Text(opt, fontSize = 13.sp, color = cream, lineHeight = 18.sp)
+            }
+        }
+        if (enabled && !sent) {
+            if (typing || !own[step].isNullOrEmpty()) androidx.compose.foundation.text.BasicTextField(
+                value = own[step].orEmpty(), onValueChange = { own[step] = it }, maxLines = 3,
+                textStyle = androidx.compose.ui.text.TextStyle(color = cream, fontSize = 13.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(cream),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                decorationBox = { inner ->
+                    Box(Modifier.fillMaxWidth().border(0.5.dp, line, RoundedCornerShape(9.dp)).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                        if (own[step].isNullOrEmpty()) Text("Your own answer", color = muted, fontSize = 13.sp)
+                        inner()
+                    }
+                },
+            ) else Text("✎  Type your own…", fontSize = 13.sp, color = muted,
+                modifier = Modifier.fillMaxWidth().border(0.5.dp, line, RoundedCornerShape(9.dp)).clickable { typing = true }.padding(horizontal = 10.dp, vertical = 8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (step > 0) Text("Back", fontSize = 12.sp, color = muted, modifier = Modifier.clickable { step-- }.padding(6.dp))
+                Text("Skip", fontSize = 12.sp, color = muted, modifier = Modifier.clickable { next() }.padding(6.dp))
+                Spacer(Modifier.weight(1f))
+                val last = step == asks.lastIndex
+                Text(if (last) "Send" else "Next", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF1B1211),
+                    modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(cream).clickable { next() }.padding(horizontal = 12.dp, vertical = 6.dp))
+            }
+        } else if (sent) Text("Answered", fontSize = 11.sp, color = muted)
     }
 }
