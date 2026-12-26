@@ -230,7 +230,8 @@ class BuilderViewModel : ViewModel() {
         example = draft["Example dialogue"].orEmpty(),
         tags = tags,
         replyWords = 0,
-        stages = app.ember.ai.AlwaysFill.parseStages(draft["Arc"].orEmpty()),
+        stages = draft["Stages"]?.let { app.ember.ai.AlwaysFill.parseStages("STAGES:\n$it") }?.takeIf { it.isNotEmpty() }
+            ?: app.ember.ai.AlwaysFill.parseStages(draft["Arc"].orEmpty()),
     )
     }
 }
@@ -248,6 +249,8 @@ fun BuilderScreen(buildId: String?, onBack: () -> Unit, openEditor: () -> Unit) 
         vm.start(buildId, Store.builderSeed)
         Store.builderSeed = null
     }
+    ShownNames.user = Store.persona(Store.settings.defaultPersonaId)?.name
+    ShownNames.char = vm.draft["Name"]?.lines()?.firstOrNull()?.trim()?.trim('*', '"')?.substringBefore(" \"")?.takeIf { it.isNotBlank() }
     var confirmLeave by remember { mutableStateOf(false) }
     val tryLeave: () -> Unit = { if (vm.messages.any { it.fromUser }) { confirmLeave = true } else { onBack() } }
     BackHandler { tryLeave() }

@@ -138,6 +138,8 @@ fun ChatScreen(
     val messages = chat?.messages.orEmpty()
     val replyWords = chat?.replyWords ?: character.replyWords
     val persona = Store.personaFor(chat, character)
+    ShownNames.user = persona?.name
+    ShownNames.char = character?.name
     val pal = chatPalette(chat, character.tint)
     val textSize = (chat?.textSize ?: 15).sp
 

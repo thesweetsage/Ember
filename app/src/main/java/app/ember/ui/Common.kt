@@ -117,7 +117,20 @@ fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
  * Novel-style formatting: "dialogue" in bold, _thoughts_ (or *thoughts*) in italics,
  * everything else as plain narration.
  */
-fun formatStory(text: String): AnnotatedString = buildAnnotatedString {
+/** Names shown in place of {{user}} and {{char}} on screen (the saved text keeps the placeholders). Set by the chat and the builder. */
+object ShownNames {
+    var user: String? = null
+    var char: String? = null
+    fun apply(t: String): String {
+        var out = t
+        user?.takeIf { it.isNotBlank() }?.let { out = out.replace("{{user}}", it).replace("{{persona}}", it) }
+        char?.takeIf { it.isNotBlank() }?.let { out = out.replace("{{char}}", it).replace("{{character}}", it) }
+        return out
+    }
+}
+
+fun formatStory(raw: String): AnnotatedString = buildAnnotatedString {
+    val text = ShownNames.apply(raw)
     var i = 0
     var bold = false
     var italic = false

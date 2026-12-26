@@ -113,7 +113,7 @@ Output only the concepts, each as a single line starting with "- " (no line brea
             .map { it.replace(Regex("^(-|•|\\d+[.)])\\s*"), "").trim() }
             .filter { it.length > 15 }
 
-    val SECTIONS = listOf("Name", "Short description", "Personality", "Background", "Arc", "Example dialogue", "Opening message", "Tags")
+    val SECTIONS = listOf("Name", "Short description", "Personality", "Background", "Arc", "Stages", "Example dialogue", "Opening message", "Tags")
 
     /** What a full Personality section covers, as headed parts. Used by the builder, Improve and Sort and complete. */
 
@@ -139,7 +139,7 @@ INTERESTS & HOBBIES: what he's obsessed with and how (specific bands, games, boo
 HIM AND {{user}}: how they know each other and where things stand, only from what she has said."""
 
     /** The relationship arc (goes at the end of the Personality box). Feeds the Always box stages. */
-    private const val BUILD_SHEET_ARC = """Arc (its own section; it is added to the end of the Personality box): RELATIONSHIP WITH {{user}} (THE ARC). Start with an IMPORTANT NOTE FOR AI (a short paragraph on how the relationship must develop and how fast). Then each phase as a CAPITALISED heading with a one-line summary and 6 to 10 bullets of exact behaviour and example lines in quotes, for example: INITIAL PHASE (how he treats her at first), MIDDLE PHASE (the cracks forming: what he starts noticing, doing and hiding, how he fights it), LATE PHASE (in love: general demeanor with her, protectiveness, affection, vulnerability, devotion, if they fight). End with THE BIG PICTURE and a one-line reminder of the journey (e.g. "Start cold. End devoted."). Then, last of all, a heading "STAGES:" and 4 to 7 lines, one per stage of THIS relationship in order, named to fit this story (for a stepbrother e.g. Protective brother, Held breath, The snap, Secret lovers, Devoted), each like "- Name: one sentence on how he is with her in this stage"."""
+    private const val BUILD_SHEET_ARC = """Arc (its own section; it is added to the end of the Personality box): RELATIONSHIP WITH {{user}} (THE ARC). Start with an IMPORTANT NOTE FOR AI (a short paragraph on how the relationship must develop and how fast). Then each phase as a CAPITALISED heading with a one-line summary and 6 to 10 bullets of exact behaviour and example lines in quotes, for example: INITIAL PHASE (how he treats her at first), MIDDLE PHASE (the cracks forming: what he starts noticing, doing and hiding, how he fights it), LATE PHASE (in love: general demeanor with her, protectiveness, affection, vulnerability, devotion, if they fight). End with THE BIG PICTURE and a one-line reminder of the journey (e.g. "Start cold. End devoted.")."""
 
     const val SHEET_PERSONALITY = BUILD_SHEET_PERSONALITY
     const val SHEET_BACKGROUND = BUILD_SHEET_BACKGROUND
@@ -219,6 +219,7 @@ WHAT EACH SECTION IS
 - $BUILD_SHEET_PERSONALITY
 - $BUILD_SHEET_BACKGROUND
 - $BUILD_SHEET_ARC
+- Stages: the stages of THIS relationship, in order, built from the arc and named to fit this story (for a stepbrother e.g. Protective brother, Held breath, The snap, Secret lovers, Devoted). 4 to 7 lines, each like "- Name: one or two sentences on how he is with her in this stage". They become his relationship stage buttons.
 - Example dialogue: 4 to 6 short exchanges showing how he talks in different moods (teasing, angry, tender, flirting), each line starting with {{char}}: or {{user}}: and only his lines written out fully.
 - Opening message: the first scene, from the setup she chose. $OPENING_RULES_TEXT
 - Tags: one line per category, for example "Personality: Dominant, Protective" and "Setting: Church". Use these categories: ${Tags.categoryNames.joinToString(", ")}.
