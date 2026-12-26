@@ -465,7 +465,8 @@ object PromptBuilder {
         // A new moment, from the direction she picked or from her own thoughts ("new moment, time skip", "the next day"...).
         val noteMovesOn = Regex("time ?skip|new (moment|scene|day|place)|next (scene|day|morning|week)|later that|days? later|weeks? later|somewhere (else|new)|skip ahead|jump ahead",
             RegexOption.IGNORE_CASE).containsMatchIn(note)
-        val newScene = noteMovesOn || direction != null && listOf("Time skip", "Next scene", "Somewhere new").any { direction.startsWith(it) }
+        val moving = listOf("Time skip", "Next scene", "Somewhere new")
+        val newScene = noteMovesOn || direction != null && moving.any { direction.contains(it) }
         val chose = direction != null || mood != null || focus.isNotEmpty() || note.isNotBlank()
         val sys = buildString {
             append("You help steer a private, fictional interactive story between adults; dark and explicit themes are allowed. ")
@@ -479,20 +480,24 @@ object PromptBuilder {
             if (chose) {
                 append("\nHer choices for this turn:\n")
                 direction?.let { append("- Direction: $it\n") }
-                mood?.let { append("- Mood: $it (${MOOD_MEANING[it] ?: it.lowercase()})\n") }
+                mood?.let { append("- Mood: ${moodMeaning(it)}${if (it.contains(" + ")) " (blend all of these)" else ""}\n") }
                 if (focus.isNotEmpty()) append("- Focus on: ${focus.joinToString(", ")}\n")
                 if (note.isNotBlank()) append("- Her thoughts: ${note.trim()}\n")
                 if (direction != null) append(
-                    "The direction is REQUIRED for all three options: every one of them must clearly be \"${direction.substringBefore(" (")}\" " +
-                        "as described, not a hint of it. For a time skip, each option starts after the jump (hours, days or longer later) and " +
-                        "says how much time has passed. For a next scene or somewhere new, each option starts in the new scene or place. "
+                    "The direction is REQUIRED for all three options: every one of them must clearly be \"$direction\" " +
+                        "as described, not a hint of it${if (direction.contains(" + ")) " (all of the chosen directions together, in one option)" else ""}. " +
+                        "For a time skip, each option starts after the jump and says how much time has passed. " +
+                        "How much time passes comes from the story: the next morning or that evening, the day of something they've mentioned " +
+                        "(a gala, a conference, a trip, a deadline), a few days, or longer only when the story calls for it. " +
+                        "Never fall back on a week, two weeks or a month by default, and the three options don't need different amounts. " +
+                        "For a next scene or somewhere new, each option starts in the new scene or place. "
                 )
                 if (note.isNotBlank()) append("Her thoughts outrank the direction and the mood whenever they clash: do what her thoughts say. ")
                 if (newScene) append(
                     "EVERY option starts in a new moment, not the current scene: a different time and, if it fits, a different place, " +
                         "growing naturally from the story so far. Say briefly how much time has passed or where they are now. " +
-                        (if (direction != null && !direction.startsWith("Time skip") && !direction.startsWith("Next scene") && !direction.startsWith("Somewhere new"))
-                            "\"${direction.substringBefore(" (")}\" happens inside that new moment. " else "") +
+                        (direction?.split(" + ")?.filter { d -> moving.none { d.startsWith(it) } }?.takeIf { it.isNotEmpty() }
+                            ?.let { "\"${it.joinToString(" + ")}\" happens inside that new moment. " } ?: "") +
                         "Nothing from the scene they're in right now (the same doorway, room or conversation) carries on. "
                 )
                 append("Option 1 follows her choices and thoughts as closely as possible. Option 2 goes the same way with a different take. ")
@@ -536,6 +541,10 @@ object PromptBuilder {
         }
         return listOf(ChatMsg("system", sys), ChatMsg("user", user))
     }
+
+    /** One or several moods ("Tense + Spicy") with what each means. */
+    fun moodMeaning(mood: String): String =
+        mood.split(" + ").joinToString(" and ") { m -> "$m (${MOOD_MEANING[m] ?: m.lowercase()})" }
 
     /** What each "What next?" mood means, so the model can't read "Flirty" as anything else. */
     val MOOD_MEANING = mapOf(

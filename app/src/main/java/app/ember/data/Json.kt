@@ -63,7 +63,7 @@ object Json {
     // ----- message / chat -----
     fun message(m: Message): JSONObject = JSONObject()
         .put("id", m.id).put("fromUser", m.fromUser).put("sel", m.sel)
-        .put("versions", JSONArray(m.versions)).apply { if (m.chapter) put("chapter", true) }
+        .put("versions", JSONArray(m.versions)).apply { if (m.chapter) put("chapter", true); if (m.draft) put("draft", true) }
 
     fun message(o: JSONObject): Message {
         val versions = o.strings("versions").ifEmpty { listOf("") }
@@ -71,6 +71,7 @@ object Json {
             id = o.str("id"), fromUser = o.optBoolean("fromUser", false),
             versions = versions, sel = o.optInt("sel", 0).coerceIn(0, versions.size - 1),
             chapter = o.optBoolean("chapter", false),
+            draft = o.optBoolean("draft", false),
         )
     }
 

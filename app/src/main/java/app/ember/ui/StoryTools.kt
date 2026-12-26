@@ -130,7 +130,7 @@ private data class Direction(val label: String, val guide: String, val chapter: 
 private fun directions(group: Boolean) = listOf(
     Direction("Stay in the scene", "Keep going in this moment; no jump in time or place.", false),
     Direction("Next scene", "Bring this scene to a natural close in a line or two, then jump to the next meaningful scene. Make the jump clear in the first line.", true),
-    Direction("Time skip", "Jump ahead in time: at least several hours, often days or weeks, past the current scene. Open after the jump, say how much time has passed and what happened in between in a sentence or two, then land in a new moment.", true),
+    Direction("Time skip", "Jump ahead in time, as far as the story calls for: often the next morning or that evening, or the day of something they've mentioned (a gala, a trip, a deadline); a week or more only if the story points there. Open after the jump, say how much time has passed and what happened in between in a sentence or two, then land in a new moment.", true),
     Direction("Somewhere new", "Move the story to a new place that fits where things are heading, set through what the characters notice.", true),
     Direction("Something unexpected", "Something unexpected happens: an arrival, a call, news, a discovery, something going wrong. It must fit this world and raise the stakes.", false),
     Direction(if (group) "A new side of them" else "A new side of him",
@@ -151,13 +151,15 @@ private val MOODS = listOf("Tender", "Playful", "Flirty", "Cosy", "Tense", "Dram
 fun WhatNextSheet(vm: ChatViewModel, characterName: String, group: Boolean, members: List<String>, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val dirs = remember(group) { directions(group) }
-    var dir by remember { mutableStateOf<Direction?>(null) }
-    var mood by remember { mutableStateOf<String?>(null) }
+    var picked by remember { mutableStateOf(listOf<Direction>()) }
+    var moods by remember { mutableStateOf(listOf<String>()) }
     var focus by remember { mutableStateOf(setOf<String>()) }
     var note by remember { mutableStateOf("") }
     fun choice() = ChatViewModel.WhatNextChoice(
-        direction = dir?.label, directionGuide = dir?.guide, chapter = dir?.chapter == true,
-        mood = mood, focus = focus.toList(), note = note,
+        direction = picked.takeIf { it.isNotEmpty() }?.joinToString(" + ") { it.label },
+        directionGuide = picked.takeIf { it.isNotEmpty() }?.joinToString(" Also: ") { it.guide },
+        chapter = picked.any { it.chapter },
+        mood = moods.takeIf { it.isNotEmpty() }?.joinToString(" + "), focus = focus.toList(), note = note,
     )
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = EmberColors.Bg) {
         Column(
@@ -166,15 +168,15 @@ fun WhatNextSheet(vm: ChatViewModel, characterName: String, group: Boolean, memb
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("What next?", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text("Choose anything you like (or nothing), then preview where the story could go.", fontSize = 13.sp, color = EmberColors.Muted)
+            Text("Pick as many as you like (or nothing), then preview where the story could go. The one you tap is written as a draft for you to approve.", fontSize = 13.sp, color = EmberColors.Muted)
 
             Text("Direction", fontSize = 13.sp, color = EmberColors.TextSoft)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                dirs.forEach { d -> TagChip(d.label, on = dir == d) { dir = if (dir == d) null else d } }
+                dirs.forEach { d -> TagChip(d.label, on = d in picked) { picked = if (d in picked) picked - d else picked + d } }
             }
             Text("Mood", fontSize = 13.sp, color = EmberColors.TextSoft)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MOODS.forEach { m -> TagChip(m, on = mood == m) { mood = if (mood == m) null else m } }
+                MOODS.forEach { m -> TagChip(m, on = m in moods) { moods = if (m in moods) moods - m else moods + m } }
             }
             if (group && members.isNotEmpty()) {
                 Text("Focus on", fontSize = 13.sp, color = EmberColors.TextSoft)
@@ -197,7 +199,7 @@ fun WhatNextSheet(vm: ChatViewModel, characterName: String, group: Boolean, memb
             ) { Text(if (vm.whatNextBusy && vm.whatNext.isEmpty()) "Thinking…" else "Show me options", fontWeight = FontWeight.SemiBold) }
 
             vm.whatNext.forEachIndexed { i, (title, what) ->
-                val tag = if (vm.whatNext.size >= 3 && i % 3 == 2 && (dir != null || mood != null || note.isNotBlank() || focus.isNotEmpty())) "Something different · " else ""
+                val tag = if (vm.whatNext.size >= 3 && i % 3 == 2 && (picked.isNotEmpty() || moods.isNotEmpty() || note.isNotBlank() || focus.isNotEmpty())) "Something different · " else ""
                 Column(
                     Modifier.fillMaxWidth().background(EmberColors.Surface, RoundedCornerShape(14.dp))
                         .border(1.dp, EmberColors.Line, RoundedCornerShape(14.dp))

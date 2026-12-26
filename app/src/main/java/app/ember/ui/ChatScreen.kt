@@ -54,6 +54,8 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Rule
 import androidx.compose.material.icons.outlined.ShortText
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -531,6 +533,17 @@ private fun MessageItem(m: Message, isLast: Boolean, streaming: Boolean, vm: Cha
             }
         }
 
+        // A What next draft: not part of the story until she sends it.
+        if (m.draft && !streaming) {
+            Spacer(Modifier.height(6.dp))
+            Text("Draft · not in the story yet", fontSize = 12.sp, color = EmberColors.Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = { vm.approveDraft(m.id) }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = EmberColors.Red),
+                    shape = RoundedCornerShape(20.dp)) { Text("Send") }
+                TextButton(onClick = { vm.retryDraft(m.id) }, enabled = !busy) { Text("Try again", color = Cream) }
+                TextButton(onClick = { vm.discardDraft(m.id) }, enabled = !busy) { Text("Discard", color = EmberColors.Muted) }
+            }
+        }
         val showActions = !m.fromUser && isLast && !busy
         val showSwipe = !m.fromUser && m.versions.size > 1 && !streaming
         if (showActions || showSwipe) {

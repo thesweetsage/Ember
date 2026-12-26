@@ -54,6 +54,8 @@ data class Message(
     val sel: Int = 0,
     /** Starts a new chapter when the chat is exported as a book (set by time skips and scene changes). */
     val chapter: Boolean = false,
+    /** A reply written from a What next choice that she hasn't approved yet (not part of the story until she taps Send). */
+    val draft: Boolean = false,
 ) {
     val text: String get() = versions.getOrElse(sel) { "" }
 }

@@ -79,6 +79,9 @@ object AlwaysFill {
                 "system",
                 "You read a character sheet for a private, fictional roleplay between adults and write the key things the writer must never forget " +
                     "about how the character behaves with her AT THIS STAGE of their relationship: \"$stage\": ${STAGES[stage] ?: stage}\n" +
+                    "If the sheet has a relationship arc with phases, base this stage on the phase that matches it " +
+                    "(Strangers, Rivals and Getting to know: the initial phase; Crush: the middle phase; Dating and Together: the late phase; " +
+                    "Married and Family: the late phase plus any notes about the future) and keep its exact behaviours and example lines. " +
                     "Cover how he acts around her at this stage, what he shows and what he keeps hidden, how he talks to her, his habits, and how far affection and touch go. " +
                     "Use only what the sheet says about who he is, filtered through this stage: habits that don't fit the stage yet (pet names, endearments, possessiveness, touch) " +
                     "are either left out or written as what he holds back. When the stage allows pet names, copy his pet names exactly as written. Never invent or soften anything. " +

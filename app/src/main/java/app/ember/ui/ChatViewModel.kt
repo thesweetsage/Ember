@@ -132,6 +132,7 @@ class ChatViewModel : ViewModel() {
     /** Sends your message (if any) and gets the character's reply. Empty send lets the character carry on. */
     fun send(text: String) {
         if (busy) return
+        chat?.messages?.lastOrNull()?.takeIf { it.draft }?.let { d -> chat?.let { c -> Store.putChat(c.copy(messages = c.messages - d)) } }
         val ch = chat ?: return
         val t = text.trim()
         val current = if (t.isNotEmpty()) {
@@ -146,10 +147,14 @@ class ChatViewModel : ViewModel() {
      * "Move it along": the character writes a new reply that pushes the story forward the way you picked
      * (a time skip, a new place, a twist…). [chapter] marks it as a new chapter for book export.
      */
-    fun nudge(instruction: String, chapter: Boolean) {
+    /** The last What next instruction, so "Try again" on a draft writes it again the same way. */
+    private var lastNudge: Pair<String, Boolean>? = null
+
+    fun nudge(instruction: String, chapter: Boolean, asDraft: Boolean = false) {
         if (busy || instruction.isBlank()) return
         val ch = chat ?: return
-        val reply = Message(fromUser = false, versions = listOf(""), chapter = chapter)
+        if (asDraft) lastNudge = instruction to chapter
+        val reply = Message(fromUser = false, versions = listOf(""), chapter = chapter, draft = asDraft)
         Store.putChat(ch.copy(messages = ch.messages + reply), persist = false)
         runReply(
             reply.id, 0, ch.messages, base = "",
@@ -510,11 +515,34 @@ class ChatViewModel : ViewModel() {
         val parts = buildList {
             add("$title: $what")
             c.directionGuide?.let { add(it) }
-            c.mood?.let { add("Mood: $it (${PromptBuilder.MOOD_MEANING[it] ?: it.lowercase()}); the whole reply must feel this way.") }
+            c.mood?.let { add("Mood: ${PromptBuilder.moodMeaning(it)}; the whole reply must feel this way.") }
             if (c.focus.isNotEmpty()) add("Focus on: ${c.focus.joinToString(", ")}.")
         }
-        nudge(parts.joinToString(" "), chapter = c.chapter)
+        nudge(parts.joinToString(" "), chapter = c.chapter, asDraft = true)
         clearWhatNext()
+    }
+
+    /** Draft from What next: Send makes it part of the story. */
+    fun approveDraft(id: String) {
+        val ch = chat ?: return
+        Store.updateMessage(ch.id, id) { it.copy(draft = false) }
+    }
+
+    fun discardDraft(id: String) {
+        val ch = chat ?: return
+        Store.putChat(ch.copy(messages = ch.messages.filterNot { it.id == id }))
+    }
+
+    /** Writes the draft again from the same What next choice (the old one stays to swipe back to). */
+    fun retryDraft(id: String) {
+        if (busy) return
+        val ch = chat ?: return
+        val (instr, chapter) = lastNudge ?: return regenerate()
+        val m = ch.messages.lastOrNull()?.takeIf { it.id == id } ?: return
+        val idx = m.versions.size
+        Store.updateMessage(ch.id, id, persist = false) { it.copy(versions = it.versions + "", sel = idx) }
+        runReply(id, idx, ch.messages.dropLast(1), base = "",
+            extra = "Story direction from the user for this reply: ${instr.trim()} This reply moves the story on, so it doesn't need to answer the last message line by line.")
     }
 
     fun clearWhatNext() { whatNext = emptyList(); whatNextError = null }

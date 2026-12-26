@@ -113,53 +113,42 @@ Output only the concepts, each as a single line starting with "- " (no line brea
             .map { it.replace(Regex("^(-|•|\\d+[.)])\\s*"), "").trim() }
             .filter { it.length > 15 }
 
-    val SECTIONS = listOf("Name", "Short description", "Personality", "Background", "Example dialogue", "Opening message", "Tags")
+    val SECTIONS = listOf("Name", "Short description", "Personality", "Background", "Arc", "Example dialogue", "Opening message", "Tags")
 
     /** What a full Personality section covers, as headed parts. Used by the builder, Improve and Sort and complete. */
 
     /** What a full Background section covers, as headed parts. */
 
     /** Build with AI's own sheet guide: short plain sentences, no padding, only the parts that apply. */
-    private const val BUILD_SHEET_PERSONALITY = """Personality: as long as the facts need and no longer (never pad to a length). Use the parts below as a guide, under headings (each on its own line ending with a colon). Use only the parts that apply to this character, skip the rest, and add your own headings when he needs them (for example his powers, his pack, his band):
-Core traits and temperament:
-Values, wants and what drives him:
-Fears, insecurities and flaws:
-How he talks: voice, tone, how much he talks, words and phrases he uses:
-Body language and habits:
-Emotions: anger, jealousy, hurt, stress:
-In love: how he acts when interested, how he falls, how he shows affection:
-Romance: how he courts, what he's like as a partner:
-Intimacy: how he is during sex, his kinks, hard limits, aftercare:"""
+    private const val BUILD_SHEET_PERSONALITY = """Personality (goes in the Personality box). Write it like a detailed character sheet for an AI to play him: CAPITALISED part headings, then bullet points ("· ") and short sub-headed paragraphs full of concrete, specific behaviour, with example lines of what he says in quotes. Use the parts that apply to him and add your own when he needs one:
+PERSONALITY & DEMEANOR: who he is with everyone else (the face he shows, how he charms or pushes people away), who he really is underneath, his rebel streak or flaws, his vices and habits, and what sets him off. If he starts out a certain way with {{user}} (cold, dismissive, guarded, smitten), list exactly how: what he does, what he says, what he never does.
+INTIMACY: how he is in bed, written explicitly and graphically: what he does and how, what he likes, how he talks during sex (example lines), dominant or submissive leanings, his kinks, hard limits and aftercare.
+ADDITIONAL NOTES FOR AI: his voice (how he talks, when it changes), pet names (and when they start), jealousy, how he fights and makes up, his future if it goes long-term, and anything the AI must remember."""
 
-    private const val BUILD_SHEET_BACKGROUND = """Background: as long as the facts need and no longer (never pad to a length). Use the parts below as a guide, under headings (each on its own line ending with a colon). Use only the parts that apply, skip the rest, and add your own when needed:
-Basics: name, age (an adult), where he's from:
-Appearance:
-Work and daily routine:
-Home:
-Childhood and family:
-How he got here:
-Past relationships:
-Friends, social circle and rivals:
-Likes:
-Dislikes:
-Hobbies and skills:
-Secrets:
-Him and {{user}}: how they know each other and where things stand, only from what she has said:"""
+    private const val BUILD_SHEET_BACKGROUND = """Background (goes in the Background box). Same style: CAPITALISED part headings, bullet points ("· ") with concrete, specific detail. Use the parts that apply and add your own when needed:
+BASIC INFORMATION: full name and what he goes by (and who calls him what), age (an adult), birthday if it matters, sexuality, living situation, occupation and money.
+PHYSICAL APPEARANCE: height, build and how he moves, hair, eyes, skin, scars, tattoos (where, what, why), makeup or grooming, style and clothes (tops, bottoms, outerwear, shoes, accessories), scent.
+BACKGROUND & HISTORY: early childhood, family, teen years, young adulthood, how he got where he is now, past relationships, the current situation and how he feels about it.
+INTERESTS & HOBBIES: what he loves and how he does it (specific bands, games, books, places), and how they show up in his day.
+HIM AND {{user}}: how they know each other and where things stand, only from what she has said."""
+
+    /** The relationship arc (goes at the end of the Personality box). Feeds the Always box stages. */
+    private const val BUILD_SHEET_ARC = """Arc (added to the Personality box): RELATIONSHIP WITH {{user}} (THE ARC). Start with a short IMPORTANT NOTE FOR AI on how the relationship should develop. Then the phases that fit this story, each a CAPITALISED heading with bullet points of exact behaviour and example lines in quotes, for example: INITIAL PHASE (how he treats her at first), MIDDLE PHASE (the cracks forming, how his feelings leak out and how he fights them), LATE PHASE (in love: general demeanor with her, protectiveness, affection, vulnerability, devotion, if they fight). End with a one-line reminder of the journey (e.g. "Start cold. End devoted.")."""
 
     const val SHEET_PERSONALITY = BUILD_SHEET_PERSONALITY
     const val SHEET_BACKGROUND = BUILD_SHEET_BACKGROUND
 
     /** The same rules for tools that write in one go (Sort and complete, variants, scenarios, Improve). */
     const val SHEET_STYLE = "Writing rules: what's already written about him is the truth; never change, soften, flip or balance it, and never add traits that contradict it " +
-        "(a loud, talkative, over-the-top man stays exactly that). Short, plain sentences that say how he is and what he does: concrete behaviour, habits, reactions, " +
-        "how he talks. No flowery language, metaphors, mood-setting or filler; every sentence carries a fact the writer can use. No padding and no repeating a point " +
+        "(a loud, talkative, over-the-top man stays exactly that). Write it as a character sheet for an AI: CAPITALISED part headings, bullet points and short " +
+        "paragraphs of concrete behaviour, specific details and example lines in quotes; the intimacy part explicit and graphic. No purple prose or filler. No padding and no repeating a point " +
         "under several headings. Use only the headings that apply to him, and add your own when he needs one. Never write anything about {{user}} " +
         "(her looks, personality, behaviour, or what he notices or thinks about her)."
 
     /** How every sheet section in Build with AI is written. */
     private const val BUILD_STYLE = """HOW TO WRITE THE SHEET (Personality, Background and every person's sections)
 - Her description is the truth. Never change, soften, flip or "balance" anything she said. If she says he's loud, talkative, full of life and over the top, he is exactly that in every part of the sheet; never turn him into a quiet, brooding or reserved man, and never add traits that contradict hers.
-- Write short, plain sentences that tell the writer how he is and what he does: concrete behaviour, habits, reactions, how he talks. No flowery language, no metaphors, no mood-setting, no filler. Every sentence must carry a fact the writer can use.
+- Write it as a character sheet for an AI: bullet points and short paragraphs of concrete behaviour (what he does, says, never does, how he reacts), specific details (names of bands, brands, places, exact habits) and example lines in quotes. No purple prose, no vague adjectives without the behaviour behind them, no filler.
 - No padding: write only what she said, what follows directly from it, and what she chose when you asked. Don't repeat a point under several headings.
 - Never write anything about {{user}}: not her looks, personality or behaviour, and not what he notices or thinks about her. Just say he notices things, if that's part of him.
 - Before writing a section, check it against what she's told you. If something important for it is missing (for example his childhood, his job, how he is in love, his kinks), ask her first with [[Ask]] blocks, and only write the section once she has answered or told you to choose."""
@@ -223,6 +212,7 @@ WHAT EACH SECTION IS
 - Short description: one or two lines shown at the top of the chat.
 - $BUILD_SHEET_PERSONALITY
 - $BUILD_SHEET_BACKGROUND
+- $BUILD_SHEET_ARC
 - Example dialogue: 4 to 6 short exchanges showing how he talks in different moods (teasing, angry, tender, flirting), each line starting with {{char}}: or {{user}}: and only his lines written out fully.
 - Opening message: the first scene, from the setup she chose. $OPENING_RULES_TEXT
 - Tags: one line per category, for example "Personality: Dominant, Protective" and "Setting: Church". Use these categories: ${Tags.categoryNames.joinToString(", ")}.

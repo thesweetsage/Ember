@@ -213,7 +213,7 @@ class BuilderViewModel : ViewModel() {
             solo != null -> listOf(solo.about, draft["Personality"].orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
             groupBuild && sheets.isNotEmpty() -> draft["Personality"].orEmpty()
             else -> split?.first ?: draft["Personality"].orEmpty()
-        },
+        }.let { pers -> draft["Arc"]?.takeIf { it.isNotBlank() }?.let { arc -> listOf(pers, arc).filter { it.isNotBlank() }.joinToString("\n\n---\n\n") } ?: pers },
         background = if (solo != null) listOf(solo.background, draft["Background"].orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
             else draft["Background"].orEmpty(),
         openings = listOf(draft["Opening message"].orEmpty()),
