@@ -150,17 +150,6 @@ private val MOODS = listOf("Tender", "Playful", "Flirty", "Cosy", "Tense", "Dram
 @Composable
 fun WhatNextSheet(vm: ChatViewModel, characterName: String, group: Boolean, members: List<String>, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val dirs = remember(group) { directions(group) }
-    var picked by remember { mutableStateOf(listOf<Direction>()) }
-    var moods by remember { mutableStateOf(listOf<String>()) }
-    var focus by remember { mutableStateOf(setOf<String>()) }
-    var note by remember { mutableStateOf("") }
-    fun choice() = ChatViewModel.WhatNextChoice(
-        direction = picked.takeIf { it.isNotEmpty() }?.joinToString(" + ") { it.label },
-        directionGuide = picked.takeIf { it.isNotEmpty() }?.joinToString(" Also: ") { it.guide },
-        chapter = picked.any { it.chapter },
-        mood = moods.takeIf { it.isNotEmpty() }?.joinToString(" + "), focus = focus.toList(), note = note,
-    )
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = EmberColors.Bg) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
@@ -168,57 +157,77 @@ fun WhatNextSheet(vm: ChatViewModel, characterName: String, group: Boolean, memb
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("What next?", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text("Pick as many as you like (or nothing), then preview where the story could go. The one you tap is written as a draft for you to approve.", fontSize = 13.sp, color = EmberColors.Muted)
-
-            Text("Direction", fontSize = 13.sp, color = EmberColors.TextSoft)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                dirs.forEach { d -> TagChip(d.label, on = d in picked) { picked = if (d in picked) picked - d else picked + d } }
-            }
-            Text("Mood", fontSize = 13.sp, color = EmberColors.TextSoft)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MOODS.forEach { m -> TagChip(m, on = m in moods) { moods = if (m in moods) moods - m else moods + m } }
-            }
-            if (group && members.isNotEmpty()) {
-                Text("Focus on", fontSize = 13.sp, color = EmberColors.TextSoft)
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    members.forEach { n -> TagChip(n, on = n in focus) { focus = if (n in focus) focus - n else focus + n } }
-                    TagChip("Everyone", on = focus.size == members.size) { focus = if (focus.size == members.size) emptySet() else members.toSet() }
-                }
-            }
-            TextField(
-                value = note, onValueChange = { note = it }, maxLines = 4,
-                trailingIcon = { MicButton({ note = appendDictation(note, it) }) },
-                placeholder = { Text("Your thoughts (optional), e.g. Theo walks in and isn't happy to see Bram so close to her", color = EmberColors.Dim) },
-                modifier = Modifier.fillMaxWidth(), colors = fieldColors(), shape = RoundedCornerShape(12.dp),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            )
-            Button(
-                onClick = { vm.suggestWhatNext(more = false, choice = choice()) }, enabled = !vm.whatNextBusy,
-                modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = EmberColors.Red),
-            ) { Text(if (vm.whatNextBusy && vm.whatNext.isEmpty()) "Thinking…" else "Show me options", fontWeight = FontWeight.SemiBold) }
-
-            vm.whatNext.forEachIndexed { i, (title, what) ->
-                val tag = if (vm.whatNext.size >= 3 && i % 3 == 2 && (picked.isNotEmpty() || moods.isNotEmpty() || note.isNotBlank() || focus.isNotEmpty())) "Something different · " else ""
-                Column(
-                    Modifier.fillMaxWidth().background(EmberColors.Surface, RoundedCornerShape(14.dp))
-                        .border(1.dp, EmberColors.Line, RoundedCornerShape(14.dp))
-                        .clickable {
-                            onDismiss()
-                            vm.takeWhatNext(title, what)
-                        }.padding(horizontal = 14.dp, vertical = 12.dp),
-                ) {
-                    Text(tag + title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text(what, fontSize = 13.5.sp, lineHeight = 19.sp, color = EmberColors.TextSoft)
-                }
-            }
-            vm.whatNextError?.let { Text(it, color = EmberColors.RedSoft, fontSize = 13.sp) }
-            if (vm.whatNext.isNotEmpty()) {
-                OutlinedButton(
-                    onClick = { vm.suggestWhatNext(more = true, choice = choice()) }, enabled = !vm.whatNextBusy,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-                ) { Text(if (vm.whatNextBusy) "Thinking…" else "3 more", color = EmberColors.Text) }
-            }
+            WhatNextPanel(vm, group, members, forMe = false) { t, w -> onDismiss(); vm.takeWhatNext(t, w) }
         }
+    }
+}
+
+/** Directions, moods, focus and thoughts, then 3 previews. forMe = ideas for her own character (Write for me). */
+@Composable
+fun WhatNextPanel(vm: ChatViewModel, group: Boolean, members: List<String>, forMe: Boolean, onTake: (String, String) -> Unit) {
+    val dirs = remember(group) { directions(group) }
+    var picked by remember { mutableStateOf(listOf<Direction>()) }
+    var moods by remember { mutableStateOf(listOf<String>()) }
+    var focus by remember { mutableStateOf(setOf<String>()) }
+    var note by remember { mutableStateOf("") }
+    val options = if (forMe) vm.whatNextMine else vm.whatNext
+    val busy = if (forMe) vm.whatNextMineBusy else vm.whatNextBusy
+    val error = if (forMe) vm.whatNextMineError else vm.whatNextError
+    fun choice() = ChatViewModel.WhatNextChoice(
+        direction = picked.takeIf { it.isNotEmpty() }?.joinToString(" + ") { it.label },
+        directionGuide = picked.takeIf { it.isNotEmpty() }?.joinToString(" Also: ") { it.guide },
+        chapter = picked.any { it.chapter },
+        mood = moods.takeIf { it.isNotEmpty() }?.joinToString(" + "), focus = focus.toList(), note = note,
+    )
+    Text(
+        if (forMe) "Pick as many as you like (or nothing) for ideas of what your character could do next. The one you tap is written as your Write for me draft."
+        else "Pick as many as you like (or nothing), then preview where the story could go. The one you tap is written as a draft for you to approve.",
+        fontSize = 13.sp, color = EmberColors.Muted,
+    )
+    Text("Direction", fontSize = 13.sp, color = EmberColors.TextSoft)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        dirs.forEach { d -> TagChip(d.label, on = d in picked) { picked = if (d in picked) picked - d else picked + d } }
+    }
+    Text("Mood", fontSize = 13.sp, color = EmberColors.TextSoft)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        MOODS.forEach { m -> TagChip(m, on = m in moods) { moods = if (m in moods) moods - m else moods + m } }
+    }
+    if (group && members.isNotEmpty()) {
+        Text("Focus on", fontSize = 13.sp, color = EmberColors.TextSoft)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            members.forEach { n -> TagChip(n, on = n in focus) { focus = if (n in focus) focus - n else focus + n } }
+            TagChip("Everyone", on = focus.size == members.size) { focus = if (focus.size == members.size) emptySet() else members.toSet() }
+        }
+    }
+    TextField(
+        value = note, onValueChange = { note = it }, maxLines = 4,
+        trailingIcon = { MicButton({ note = appendDictation(note, it) }) },
+        placeholder = { Text(if (forMe) "Your thoughts (optional), e.g. she finally tells him how she feels" else "Your thoughts (optional), e.g. Theo walks in and isn't happy to see Bram so close to her", color = EmberColors.Dim) },
+        modifier = Modifier.fillMaxWidth(), colors = fieldColors(), shape = RoundedCornerShape(12.dp),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    )
+    Button(
+        onClick = { vm.suggestWhatNext(more = false, choice = choice(), forMe = forMe) }, enabled = !busy,
+        modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(24.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = EmberColors.Red),
+    ) { Text(if (busy && options.isEmpty()) "Thinking…" else "Show me options", fontWeight = FontWeight.SemiBold) }
+
+    options.forEachIndexed { i, (title, what) ->
+        val tag = if (options.size >= 3 && i % 3 == 2 && (picked.isNotEmpty() || moods.isNotEmpty() || note.isNotBlank() || focus.isNotEmpty())) "Something different · " else ""
+        Column(
+            Modifier.fillMaxWidth().background(EmberColors.Surface, RoundedCornerShape(14.dp))
+                .border(1.dp, EmberColors.Line, RoundedCornerShape(14.dp))
+                .clickable { onTake(title, what) }.padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Text(tag + title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(what, fontSize = 13.5.sp, lineHeight = 19.sp, color = EmberColors.TextSoft)
+        }
+    }
+    error?.let { Text(it, color = EmberColors.RedSoft, fontSize = 13.sp) }
+    if (options.isNotEmpty()) {
+        OutlinedButton(
+            onClick = { vm.suggestWhatNext(more = true, choice = choice(), forMe = forMe) }, enabled = !busy,
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+        ) { Text(if (busy) "Thinking…" else "3 more", color = EmberColors.Text) }
     }
 }

@@ -29,6 +29,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import app.ember.data.isGroup
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,6 +81,24 @@ fun WriteForMeSheet(vm: ChatViewModel, personaName: String, onSent: () -> Unit) 
                     modifier = Modifier.background(EmberColors.Field, RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }
+            // Two tabs: write my reply, or ideas for what my character does next.
+            Row(Modifier.fillMaxWidth().background(EmberColors.Field, RoundedCornerShape(20.dp)).padding(3.dp)) {
+                listOf("Write my reply", "What next for me").forEachIndexed { k, label ->
+                    val on = vm.wfmTab == k
+                    Text(label, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (on) EmberColors.Bg else EmberColors.TextSoft, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(17.dp)).background(if (on) EmberColors.Text else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable { vm.wfmTab = k }.padding(vertical = 8.dp))
+                }
+            }
+            if (vm.wfmTab == 1) {
+                val ch = vm.character
+                WhatNextPanel(vm, group = ch?.isGroup == true,
+                    members = ch?.members?.map { it.name }?.filter { it.isNotBlank() }.orEmpty(), forMe = true) { t, w ->
+                    vm.wfmTab = 0
+                    vm.takeWhatNextMine(t, w)
+                }
+            } else {
             // Which model writes your drafts: tap to switch between the backup, the main model, or any OpenRouter model.
             val s = Store.settings
             val onOpenRouter = s.baseUrl.contains("openrouter", ignoreCase = true)
@@ -214,6 +235,7 @@ fun WriteForMeSheet(vm: ChatViewModel, personaName: String, onSent: () -> Unit) 
                 TextButton(onClick = { vm.resetWriteForMe() }, enabled = !vm.wfmBusy) {
                     Text("Start over", color = EmberColors.Muted)
                 }
+            }
             }
         }
     }

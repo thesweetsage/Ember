@@ -51,6 +51,8 @@ class ChatViewModel : ViewModel() {
     // ----- Write for me -----
     var wfmOpen by mutableStateOf(false)
     var wfmNotes by mutableStateOf("")
+    /** Write for me tab: 0 = write my reply, 1 = what next for me. */
+    var wfmTab by mutableStateOf(0)
     var wfmChange by mutableStateOf("")
     var wfmDrafts by mutableStateOf(listOf<String>())
         private set
@@ -466,47 +468,73 @@ class ChatViewModel : ViewModel() {
     var whatNextError by mutableStateOf<String?>(null)
         private set
 
+    /** What next for her own character (Write for me): ideas for her next move. */
+    var whatNextMine by mutableStateOf(listOf<Pair<String, String>>())
+        private set
+    var whatNextMineBusy by mutableStateOf(false)
+        private set
+    var whatNextMineError by mutableStateOf<String?>(null)
+        private set
+    private var whatNextMineChoice = WhatNextChoice()
+
     /** Her choices for the current "What next?" previews, reused for "3 more" and when she picks one. */
     data class WhatNextChoice(val direction: String? = null, val directionGuide: String? = null, val chapter: Boolean = false,
                               val mood: String? = null, val focus: List<String> = emptyList(), val note: String = "")
     private var whatNextChoice = WhatNextChoice()
 
-    fun suggestWhatNext(more: Boolean, choice: WhatNextChoice? = null) {
-        if (whatNextBusy) return
-        if (choice != null) whatNextChoice = choice
-        val c = whatNextChoice
+    fun suggestWhatNext(more: Boolean, choice: WhatNextChoice? = null, forMe: Boolean = false) {
+        if (if (forMe) whatNextMineBusy else whatNextBusy) return
+        if (choice != null) { if (forMe) whatNextMineChoice = choice else whatNextChoice = choice }
+        val c = if (forMe) whatNextMineChoice else whatNextChoice
         val ch = chat ?: return
         val ctx = context(ch) ?: return
+        fun setErr(e: String?) { if (forMe) whatNextMineError = e else whatNextError = e }
+        fun setBusy(b: Boolean) { if (forMe) whatNextMineBusy = b else whatNextBusy = b }
+        fun cur() = if (forMe) whatNextMine else whatNext
+        fun setCur(v: List<Pair<String, String>>) { if (forMe) whatNextMine = v else whatNext = v }
         // The same model this chat writes its replies with (not the Ideas setting, which quietly sent this to the backup).
-        val ep = endpoints(ch)?.first ?: run { whatNextError = "Add your API key in Settings first."; return }
-        val avoid = if (more) whatNext.map { "${it.first} | ${it.second}" } else emptyList()
-        if (!more) whatNext = emptyList()
-        whatNextBusy = true; whatNextError = null
+        val ep = endpoints(ch)?.first ?: run { setErr("Add your API key in Settings first."); return }
+        val avoid = if (more) cur().map { "${it.first} | ${it.second}" } else emptyList()
+        if (!more) setCur(emptyList())
+        setBusy(true); setErr(null)
         app.ember.work.Generation.launchQuiet(UsageTag(characterId)) {
             try {
                 val prompt = PromptBuilder.forWhatNext(
-                    ctx, ch.messages.takeLast(14), avoid,
+                    ctx, ch.messages.filterNot { it.draft }.takeLast(14), avoid,
                     direction = c.direction?.let { d -> d + (c.directionGuide?.let { " ($it)" } ?: "") },
-                    mood = c.mood, focus = c.focus, note = c.note,
+                    mood = c.mood, focus = c.focus, note = c.note, forMe = forMe,
                 )
                 val r = LlmClient.complete(ep, prompt, null, if (more) 1.15 else 1.0)
                 val got = r.text.lines().map { it.trim().replace(Regex("^(\\d+[.)]|[-*•])\\s*"), "").replace("**", "") }
                     .filter { "|" in it }
                     .map { val f = it.split("|"); f[0].trim() to f.getOrElse(1) { "" }.trim() }
                     .filter { it.first.isNotBlank() && it.second.isNotBlank() }.take(3)
-                if (got.isEmpty()) whatNextError = "No ideas came back. Try again."
+                if (got.isEmpty()) setErr("No ideas came back. Try again.")
                 // Never show the same option twice, even if the model repeats itself.
                 fun key(t: String) = t.lowercase().filter { it.isLetterOrDigit() }
-                val seen = whatNext.map { key(it.first) }.toMutableSet()
+                val seen = cur().map { key(it.first) }.toMutableSet()
                 val fresh = got.filter { seen.add(key(it.first)) }
-                if (more && fresh.isEmpty()) whatNextError = "It came up with the same ideas again. Try a different mood, direction or a few words of your own."
-                whatNext = if (more) whatNext + fresh else got
+                if (more && fresh.isEmpty()) setErr("It came up with the same ideas again. Try a different mood, direction or a few words of your own.")
+                setCur(if (more) cur() + fresh else got)
             } catch (e: Exception) {
-                whatNextError = e.message ?: "Couldn't get ideas."
+                setErr(e.message ?: "Couldn't get ideas.")
             } finally {
-                whatNextBusy = false
+                setBusy(false)
             }
         }
+    }
+
+    /** She picked an idea for her own character: it becomes her Write for me notes and a draft is written. */
+    fun takeWhatNextMine(title: String, what: String) {
+        val c = whatNextMineChoice
+        wfmNotes = buildString {
+            append(what.trim())
+            c.mood?.let { append("\nMood: ").append(it) }
+            c.direction?.let { append("\nDirection: ").append(it) }
+            if (c.note.isNotBlank()) append("\n").append(c.note.trim())
+        }
+        whatNextMine = emptyList()
+        draft(rewrite = false)
     }
 
     /** She picked a preview: the next reply goes there, with her direction, mood and focus. */

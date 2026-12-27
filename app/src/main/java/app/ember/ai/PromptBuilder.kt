@@ -456,6 +456,7 @@ object PromptBuilder {
     fun forWhatNext(
         p: PromptContext, recent: List<Message>, avoid: List<String>,
         direction: String? = null, mood: String? = null, focus: List<String> = emptyList(), note: String = "",
+        forMe: Boolean = false,
     ): List<ChatMsg> {
         val charName = p.character.name.ifBlank { "the character" }
         val userName = p.persona?.name?.ifBlank { null } ?: "the user"
@@ -470,8 +471,14 @@ object PromptBuilder {
         val chose = direction != null || mood != null || focus.isNotEmpty() || note.isNotBlank()
         val sys = buildString {
             append("You help steer a private, fictional interactive story between adults; dark and explicit themes are allowed. ")
-            append("Suggest 3 previews of where the very next reply could take the story. Each preview says what happens and where it leads, ")
-            append("so she can see where the story is going before choosing. ")
+            if (forMe) {
+                append("Suggest 3 ideas for what $userName (the user's own character) could do in her very next reply: what she does, says or decides, ")
+                append("or where she takes the story. Each idea is true to her personality and to how she feels about ${p.character.name.ifBlank { "him" }} right now, ")
+                append("and says what she does and where it could lead. Never decide what ${p.character.name.ifBlank { "he" }} does, says or feels in return. ")
+            } else {
+                append("Suggest 3 previews of where the very next reply could take the story. Each preview says what happens and where it leads, ")
+                append("so she can see where the story is going before choosing. ")
+            }
             if (group) {
                 val names = p.character.members.map { it.name }.filter { it.isNotBlank() }
                 append("$charName is a group of several characters${if (names.isNotEmpty()) " (" + names.joinToString(", ") + ")" else ""}. ")
@@ -522,7 +529,7 @@ object PromptBuilder {
                 ". Never give $userName anyone else's name, never give anyone else $userName's role, and keep each person's role exactly as the story set it.\n")
             append("Read the facts to remember, the story so far and the latest messages carefully before writing: every option must agree with them " +
                 "(where they live, who they are to each other, what just happened). ")
-            append("Each must fit who the characters are and where the story is. Use only the people, places and facts already in the story (a new scene may have a new place, and unnamed people in the background); never invent new named people, jobs, deals or plotlines, and never mix up who is who (each person stays exactly who they are in the story). Never decide what $userName does, says or feels. ")
+            append("Each must fit who the characters are and where the story is. Use only the people, places and facts already in the story (a new scene may have a new place, and unnamed people in the background); never invent new named people, jobs, deals or plotlines, and never mix up who is who (each person stays exactly who they are in the story). ${if (forMe) "" else "Never decide what $userName does, says or feels. "}")
             if (avoid.isNotEmpty()) append(
                 "\nShe has already seen the options listed at the end of the message and wants NEW ones: different titles, different events, " +
                     "different turns. Never repeat or reword any of them. "
