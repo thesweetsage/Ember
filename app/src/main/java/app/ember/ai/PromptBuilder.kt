@@ -178,6 +178,12 @@ object PromptBuilder {
         else out.add(ChatMsg("user", note))
     }
 
+    /** The start of a message, to point the model at what it is answering. */
+    private fun excerpt(t: String, n: Int = 500): String {
+        val c = t.replace(Regex("\\s+"), " ").trim()
+        return if (c.length <= n) c else c.take(n).substringBeforeLast(' ') + "…"
+    }
+
     /** Splits the user's Write for me notes into numbered beats, one per sentence or line. */
     fun noteBeats(notes: String): List<String> {
         // Split into beats at sentence ends and line breaks, but never inside quotation marks:
@@ -322,6 +328,11 @@ object PromptBuilder {
             val endedOnQuestion = history.filter { !it.fromUser }.takeLast(3).count { it.text.trim().trimEnd('"', '”', '*', ' ', ')').endsWith("?") }
             append("\n- Vary how replies end: an action, a look, a statement, a thought, a silence. Don't end on a question just to hand the turn back to $userName; only ask when ${if (group) "they" else "he"} truly want${if (group) "" else "s"} the answer, and not in most replies.")
             if (endedOnQuestion >= 1) append(" ${if (endedOnQuestion >= 2) "Several" else "One"} of the last replies ended on a question, so this one must NOT end with a question.")
+            // Point at the latest message last, so a long instruction block never makes the model answer an older one.
+            history.lastOrNull { it.fromUser }?.let { lu ->
+                append("\n\nYOU ARE ANSWERING $userName's LATEST message, which begins: \"${fill(excerpt(lu.text))}\". ")
+                append("Everything before it has already happened and has already been answered: don't react to it again, don't repeat it, and pick up exactly where her latest message leaves off.")
+            }
         })
         return out
     }
@@ -403,6 +414,13 @@ object PromptBuilder {
             append("- Physical sense: keep track of where everyone is and how they're placed (across a table, in a car, at her desk, in public). Only write what's physically possible from there and what a real person would do in that place in front of others.\n")
             append("- $userName acts from her own personality and how she feels about $charName right now, as the story shows it. If she's guarded, irritated or at odds with him, she stays that way; one soft moment doesn't make her forward.\n")
             append("- She never makes a romantic or sexual move, or says she wants one, unless her notes ask for it or the scene is clearly already there. Boundaries she has set stay set.")
+            // Point at the latest message last, and at what she already did, so nothing gets repeated or answered twice.
+            history.lastOrNull { !it.fromUser }?.let { lc ->
+                append("\n\nYOU ARE ANSWERING $charName's LATEST message, which begins: \"${fill(excerpt(lc.text))}\". React to that, not to anything earlier.")
+            }
+            history.lastOrNull { it.fromUser }?.let { lu ->
+                append(" $userName already wrote this in her last message, so never repeat it or react to the same thing again: \"${fill(excerpt(lu.text, 400))}\".")
+            }
             if (!draft.isNullOrBlank() && !change.isNullOrBlank()) {
                 append("\n\nHER CHANGE REQUEST (this outranks EVERY rule above, including how her notes are turned into thoughts or dialogue): ")
                 append("rewrite the current draft so that it does this: ").append(change.trim()).append(". ")
