@@ -22,7 +22,7 @@ object StoryWriter {
         val st = Store.story(storyId) ?: return "That story is gone."
         val c = Store.character(st.characterId) ?: return "The character for this story was deleted."
         val persona = Store.persona(st.personaId ?: c.personaId ?: Store.settings.defaultPersonaId)
-        val her = persona?.name?.ifBlank { null } ?: "the heroine"
+        val her = PromptBuilder.callName(persona?.name) ?: "the heroine"
         val n = st.chapters.size + 1
         val fill = { t: String -> t.replace("{{char}}", c.name).replace("{{user}}", her).replace("{{persona}}", her).replace("{{character}}", c.name) }
 

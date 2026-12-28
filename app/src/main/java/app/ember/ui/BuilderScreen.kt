@@ -249,7 +249,7 @@ fun BuilderScreen(buildId: String?, onBack: () -> Unit, openEditor: () -> Unit) 
         vm.start(buildId, Store.builderSeed)
         Store.builderSeed = null
     }
-    ShownNames.user = Store.persona(Store.settings.defaultPersonaId)?.name
+    ShownNames.user = app.ember.ai.PromptBuilder.callName(Store.persona(Store.settings.defaultPersonaId)?.name)
     ShownNames.char = vm.draft["Name"]?.lines()?.firstOrNull()?.trim()?.trim('*', '"')?.substringBefore(" \"")?.takeIf { it.isNotBlank() }
     var confirmLeave by remember { mutableStateOf(false) }
     val tryLeave: () -> Unit = { if (vm.messages.any { it.fromUser }) { confirmLeave = true } else { onBack() } }

@@ -178,6 +178,13 @@ object PromptBuilder {
         else out.add(ChatMsg("user", note))
     }
 
+    /** The name people actually use for her: a quoted nickname ("Evie") if there is one, else her first name. */
+    fun callName(full: String?): String? {
+        val f = full?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        Regex("[\"“]([^\"”]{2,20})[\"”]").find(f)?.let { return it.groupValues[1].trim() }
+        return f.split(Regex("\\s+")).first()
+    }
+
     /** The start of a message, to point the model at what it is answering. */
     private fun excerpt(t: String, n: Int = 500): String {
         val c = t.replace(Regex("\\s+"), " ").trim()
@@ -221,7 +228,7 @@ object PromptBuilder {
     /** The character's next reply. */
     fun forCharacter(p: PromptContext, history: List<Message>, replyWords: Int, extraInstruction: String? = null, model: String = ""): List<ChatMsg> {
         val charName = p.character.name.ifBlank { "the character" }
-        val userName = p.persona?.name?.ifBlank { null } ?: "the user"
+        val userName = callName(p.persona?.name) ?: "the user"
         val fill = { s: String ->
             s.replace("{{char}}", charName).replace("{{user}}", userName)
                 .replace("{{character}}", charName).replace("{{persona}}", userName)
@@ -232,6 +239,9 @@ object PromptBuilder {
             sharedSections(p, fill)
             characterCard(p.character, charName, fill)
             append("\n# $userName (the user's character; never write for them)\n")
+            p.persona?.name?.trim()?.takeIf { it != userName && it.isNotEmpty() }?.let {
+                append("Her full name is $it, but everyone calls her $userName. Use her full name only when it truly fits (someone formal, angry or teasing), never as a habit.\n")
+            }
             append(p.persona?.description?.trim()?.let(fill)?.ifBlank { null } ?: "No description given.")
             append("\n")
             storySections(p.chat, fill)
@@ -344,7 +354,7 @@ object PromptBuilder {
     ): List<ChatMsg> {
         val gemma = Store.isGemma(model)
         val charName = p.character.name.ifBlank { "the character" }
-        val userName = p.persona?.name?.ifBlank { null } ?: "the user's character"
+        val userName = callName(p.persona?.name) ?: "the user's character"
         // Names are swapped so every ground rule now applies to the user's side.
         val fill = { s: String ->
             s.replace("{{char}}", userName).replace("{{user}}", charName)
@@ -435,7 +445,7 @@ object PromptBuilder {
     /** Scene tracker: a tiny, cheap request that updates where, when, what they're wearing and the mood. */
     fun forScene(p: PromptContext, current: String, recent: List<Message>, meters: Map<String, Int> = emptyMap(), timeline: List<String> = emptyList()): List<ChatMsg> {
         val charName = p.character.name.ifBlank { "the character" }
-        val userName = p.persona?.name?.ifBlank { null } ?: "the user"
+        val userName = callName(p.persona?.name) ?: "the user"
         val transcript = recent.joinToString("\n\n") { (if (it.fromUser) "$userName: " else "$charName: ") + it.text.take(1500) }
         val oldMeters = if (meters.isEmpty()) "(none yet)" else app.ember.data.METERS.joinToString(", ") { "$it ${meters[it] ?: 0}" }
         return listOf(
@@ -477,7 +487,7 @@ object PromptBuilder {
         forMe: Boolean = false,
     ): List<ChatMsg> {
         val charName = p.character.name.ifBlank { "the character" }
-        val userName = p.persona?.name?.ifBlank { null } ?: "the user"
+        val userName = callName(p.persona?.name) ?: "the user"
         val fill = { t: String -> t.replace("{{char}}", charName).replace("{{user}}", userName) }
         val transcript = recent.joinToString("\n\n") { (if (it.fromUser) "$userName: " else "$charName: ") + it.text.take(3000) }
         val group = p.character.isGroup
@@ -587,7 +597,7 @@ object PromptBuilder {
 
     fun forSummary(p: PromptContext, block: List<Message>): List<ChatMsg> {
         val charName = p.character.name.ifBlank { "the character" }
-        val userName = p.persona?.name?.ifBlank { null } ?: "the user"
+        val userName = callName(p.persona?.name) ?: "the user"
         val transcript = block.joinToString("\n\n") { (if (it.fromUser) "$userName: " else "$charName: ") + it.text }
         return listOf(
             ChatMsg(
