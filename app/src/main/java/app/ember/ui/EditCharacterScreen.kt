@@ -286,6 +286,21 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
                     text = {
                         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("In order. A new chat starts at the first one.", fontSize = 12.sp, color = EmberColors.Muted)
+                            var remaking by remember { mutableStateOf(false) }
+                            OutlinedButton(
+                                enabled = !remaking && (personality.isNotBlank() || members.any { it.about.isNotBlank() }),
+                                onClick = {
+                                    remaking = true
+                                    val snapshot = current()
+                                    app.ember.work.Generation.launchQuiet(kotlin.coroutines.EmptyCoroutineContext) {
+                                        val got = app.ember.ai.AlwaysFill.makeStages(snapshot)
+                                        if (got.isNotEmpty()) rows = got
+                                        remaking = false
+                                    }
+                                },
+                                shape = RoundedCornerShape(20.dp),
+                            ) { Text(if (remaking) "Writing new stages…" else "Remake them from the sheet", color = EmberColors.Text) }
+                            Text("Replaces the list below. Nothing changes until you tap Save.", fontSize = 12.sp, color = EmberColors.Dim)
                             rows.forEachIndexed { i, st ->
                                 Column(Modifier.fillMaxWidth().background(EmberColors.Field, RoundedCornerShape(12.dp)).padding(8.dp)) {
                                     androidx.compose.material3.OutlinedTextField(st.name, { v -> rows = rows.toMutableList().also { it[i] = st.copy(name = v) } },
@@ -308,8 +323,23 @@ fun EditCharacterScreen(characterId: String, onBack: () -> Unit, onCreated: (Str
                             val clean = rows.map { app.ember.data.Stage(it.name.trim(), it.meaning.trim()) }.filter { it.name.isNotBlank() }
                             // A renamed or removed stage loses its saved box; the rest are kept.
                             alwaysByStage = alwaysByStage.filterKeys { k -> clean.any { it.name == k } }
-                            if (alwaysStage != null && clean.none { it.name == alwaysStage }) alwaysStage = null
                             stages = clean; editingStages = false
+                            // If the stage she was on is gone, move to the first stage and write its box.
+                            if (alwaysStage != null && clean.none { it.name == alwaysStage }) {
+                                val first = clean.firstOrNull()?.name
+                                alwaysStage = first
+                                val cached = first?.let { alwaysByStage[it] }
+                                if (cached != null) always = cached
+                                else if (first != null && (personality.isNotBlank() || members.any { it.about.isNotBlank() })) {
+                                    fillingAlways = true
+                                    val snapshot = current()
+                                    app.ember.work.Generation.launchQuiet(kotlin.coroutines.EmptyCoroutineContext) {
+                                        val got = app.ember.ai.AlwaysFill.generate(snapshot, first)
+                                        if (got != null) { always = got; alwaysByStage = alwaysByStage + (first to got) }
+                                        fillingAlways = false
+                                    }
+                                }
+                            }
                         }) { Text("Save") }
                     },
                     dismissButton = { TextButton(onClick = { editingStages = false }) { Text("Cancel") } },

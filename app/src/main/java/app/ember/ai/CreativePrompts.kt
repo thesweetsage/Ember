@@ -219,7 +219,7 @@ WHAT EACH SECTION IS
 - $BUILD_SHEET_PERSONALITY
 - $BUILD_SHEET_BACKGROUND
 - $BUILD_SHEET_ARC
-- Stages: the stages of THIS relationship, in order, built from the arc and named to fit this story (for a stepbrother e.g. Protective brother, Held breath, The snap, Secret lovers, Devoted). 4 to 7 lines, each like "- Name: one or two sentences on how he is with her in this stage". They become his relationship stage buttons.
+- Stages: the stages of THIS relationship, in order, built from the arc and starting from where they actually begin. Name each with a plain, clear relationship label, never a poetic or dramatic title (e.g. Strangers, Best friends, Best friends with a crush, Getting closer to a confession, Dating, Together, Engaged, Married). 4 to 7 lines, each like "- Name: one or two sentences on how he is with her at this stage, showing what he has outgrown, what has grown and what stays". Each stage clearly differs from the one before. They become his relationship stage buttons.
 - Example dialogue: 4 to 6 short exchanges showing how he talks in different moods (teasing, angry, tender, flirting), each line starting with {{char}}: or {{user}}: and only his lines written out fully.
 - Opening message: the first scene, from the setup she chose. $OPENING_RULES_TEXT
 - Tags: one line per category, for example "Personality: Dominant, Protective" and "Setting: Church". Use these categories: ${Tags.categoryNames.joinToString(", ")}.

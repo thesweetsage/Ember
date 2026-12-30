@@ -32,9 +32,7 @@ object AlwaysFill {
     /** Writes stages for a character from his sheet and arc (for characters made before stages existed). */
     suspend fun makeStages(c: Character): List<Stage> = try {
         val raw = Ai.complete(listOf(
-            ChatMsg("system", "You read a character sheet for a private, fictional roleplay between adults and write the stages of HIS relationship with {{user}}, " +
-                "in order, as it should naturally progress in this particular story (for example a stepbrother: Protective brother, Held breath, The snap, Secret lovers, Devoted). " +
-                "Base them on his arc if the sheet has one. 4 to 7 stages. Reply with only the stages, one per line, like: \"- Name: one sentence on how he is with her in this stage\"."),
+            ChatMsg("system", STAGES_PROMPT),
             ChatMsg("user", buildString {
                 append(c.personality.trim()).append("\n\n").append(c.background.trim())
                 c.members.forEach { append("\n\n## ${it.name}\n${it.about}\n${it.background}") }
@@ -42,6 +40,15 @@ object AlwaysFill {
         ), null, 0.5, preferBackup = Ai.creativeOnBackup)
         parseStages("STAGES:\n" + raw)
     } catch (_: Exception) { emptyList() }
+
+    /** How stages are written, here and in the builder: plain relationship labels that fit this story, never poetic titles. */
+    const val STAGES_PROMPT =
+        "You read a character sheet for a private, fictional roleplay between adults and write the stages of HIS relationship with {{user}}, in order, as it should naturally progress in this particular story. " +
+            "Start from where they actually begin according to the sheet (strangers, coworkers, rivals, best friends, stepsiblings, exes...) and follow his arc if the sheet has one. " +
+            "Name each stage with a plain, clear relationship label, never a poetic or dramatic title: for example \"Strangers\", \"Coworkers\", \"Best friends\", \"Best friends with a crush\", \"Getting closer to a confession\", \"Dating\", \"Together\", \"Living together\", \"Engaged\", \"Married\". " +
+            "Add a short plain detail only when it really helps (\"Best friends with a crush\"), never metaphors. 4 to 7 stages. " +
+            "For each one, write one or two sentences on how he is with her at that stage, showing how his personality has shifted by then: what he has outgrown or shed, what has grown, and what stays. Each stage must clearly differ from the one before. " +
+            "Reply with only the stages, one per line, like: \"- Name: how he is with her at this stage\"."
 
     /** Relationship stages she can write the Always box for, in order, with what each one means. */
     val STAGES = linkedMapOf(
@@ -112,14 +119,15 @@ object AlwaysFill {
         return listOf(
             ChatMsg(
                 "system",
-                "You read a character sheet for a private, fictional roleplay between adults and write the key things the writer must never forget " +
+                "You read a character sheet for a private, fictional roleplay between adults and work out the key things the writer must never forget " +
                     "about how the character behaves with her AT THIS STAGE of their relationship: \"$stage\": ${meaning(c, stage).ifBlank { stage }}\n" +
-                    "If the sheet has a relationship arc, base this stage on the part of the arc that matches it and keep its exact behaviours and example lines. " +
-                    "Cover how he acts around her at this stage, what he shows and what he keeps hidden, how he talks to her, his habits, and how far affection and touch go. " +
-                    "Behaviours the sheet describes for the start (\"at first\", the initial phase) belong to the first stage only. For any later stage, leave out everything he has outgrown or shed by then according to the arc (guardedness, nerves, hesitation, distance, asking permission, whatever applies), and write how those traits look now instead, if they still show at all. " +
-                    "Keep short quoted terms he uses (pet names, endearments, what he calls her) exactly as written; full quoted sentences are only examples of his voice. " +
-                    "Use only what the sheet says about who he is, filtered through this stage: habits that don't fit the stage yet (pet names, endearments, possessiveness, touch) " +
-                    "are either left out or written as what he holds back. When the stage allows pet names, copy his pet names exactly as written. Never invent or soften anything. " +
+                    (if (c.stages.size > 1) "All his stages, in order (this one is number ${c.stages.indexOfFirst { it.name.equals(stage, true) } + 1}): " + c.stages.joinToString("; ") { it.name + (if (it.meaning.isNotBlank()) " (" + it.meaning + ")" else "") } + "\n" else "") +
+                    "Don't copy the sheet. Work out, from his personality, history and arc, how this particular man would really be with her at this point: " +
+                    "how he acts around her, how he talks to her, what he shows and what he keeps hidden, his habits, how far affection and touch go, and how he is in intimacy if they've got there. " +
+                    "Show where he is in his growth: behaviours the sheet describes for the start (\"at first\", the initial phase) belong to the first stage only. By later stages he has outgrown or softened some of them (for example he stutters less, seeks her out, stops seeing her as above him because she keeps reassuring him), while what is core to him stays (things he loves doing for her, what he likes in bed). " +
+                    "This stage must read clearly differently from the stages before and after it. " +
+                    "Habits that don't fit the stage yet (pet names, endearments, possessiveness, touch) are left out or written as what he holds back. When the stage allows pet names, copy his pet names exactly as written. " +
+                    "Write behaviours, not sample dialogue: no full quoted sentences, only short quoted terms like his pet names. Stay true to who he is; don't invent a different man. " +
                     (if (group) "Start each bullet with the character's name, like \"- Jace: ...\". " else "") +
                     "Reply with 4 to 10 short bullet points, each starting with \"- \", and nothing else." +
                     listOfNotNull(
