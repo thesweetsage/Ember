@@ -116,6 +116,8 @@ object AlwaysFill {
                     "about how the character behaves with her AT THIS STAGE of their relationship: \"$stage\": ${meaning(c, stage).ifBlank { stage }}\n" +
                     "If the sheet has a relationship arc, base this stage on the part of the arc that matches it and keep its exact behaviours and example lines. " +
                     "Cover how he acts around her at this stage, what he shows and what he keeps hidden, how he talks to her, his habits, and how far affection and touch go. " +
+                    "Behaviours the sheet describes for the start (\"at first\", the initial phase) belong to the first stage only. For any later stage, leave out everything he has outgrown or shed by then according to the arc (guardedness, nerves, hesitation, distance, asking permission, whatever applies), and write how those traits look now instead, if they still show at all. " +
+                    "Keep short quoted terms he uses (pet names, endearments, what he calls her) exactly as written; full quoted sentences are only examples of his voice. " +
                     "Use only what the sheet says about who he is, filtered through this stage: habits that don't fit the stage yet (pet names, endearments, possessiveness, touch) " +
                     "are either left out or written as what he holds back. When the stage allows pet names, copy his pet names exactly as written. Never invent or soften anything. " +
                     (if (group) "Start each bullet with the character's name, like \"- Jace: ...\". " else "") +

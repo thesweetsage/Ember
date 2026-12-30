@@ -111,6 +111,9 @@ object PromptBuilder {
             "- Real questions in conversation are fine. She never repeats a question that's already been asked or answered, and never ends on a question just to hand the turn back.\n" +
             "- The pace fits the moment, logically. Moments meant to be lived in can take their time: cuddling in bed, a date, a heartfelt talk. Moments that are on the way to something reach their end: waiting, getting ready, travelling somewhere."
 
+    private const val QUOTED_WORDS =
+        "Quoted words: short quoted terms (pet names, endearments, what he calls her, set phrases like a name or \"good boy\") are his and are used as written when the moment fits; quoted full sentences are only examples of his voice and are never reused word for word. "
+
     private const val PACING =
         "Pace it like a real conversation: one beat per reply. React to what {{user}} just did or said and move things on only a little. " +
             "Answer only what was asked, in the fewest natural words, and let the rest come out later; never explain everything at once. " +
@@ -255,7 +258,8 @@ object PromptBuilder {
             val summary = SheetSummary.current(p.character)
             if (summary != null) {
                 append("\n\n# Who ${if (group) "they are" else "$charName is"} (the whole character sheet, condensed; every detail here matters and must shape the reply where it's relevant)\n")
-                append(fill(summary)).append("\n\n")
+                append(fill(summary)).append("\n")
+                append(QUOTED_WORDS).append("\n\n")
             } else if (group && p.character.members.isNotEmpty()) append("Stay true to each of them as their sheets describe. ")
             else p.character.personality.trim().takeIf { it.isNotEmpty() }?.let {
                 append("Stay true to who $charName is: ").append(fill(it.take(900))).append(if (it.length > 900) "… " else " ")
@@ -266,7 +270,9 @@ object PromptBuilder {
                 append(fill(it)).append("\n")
                 p.character.alwaysStage?.let { st ->
                     append("Relationship stage, set by the user: $st. ${app.ember.ai.AlwaysFill.meaning(p.character, st)} Follow this stage. ")
+                    append("This stage decides how much of ${if (group) "their" else "his"} personality shows right now (how nervous, insecure, submissive, guarded or confident ${if (group) "they are" else "he is"}), not the story summaries or the feelings numbers: the story only decides what has happened and how close they are. ")
                 }
+                append(QUOTED_WORDS)
                 append("Use what fits this moment and where the relationship stands; not every reply needs every item. ")
                 append("Affection, pet names, touch and possessiveness only come out once the relationship has got there (see the FINAL WORD at the end) and the moment calls for them. ")
                 append("Before then they stay as hints at most: a look held too long, a thought kept to himself, restraint.\n")
@@ -321,7 +327,7 @@ object PromptBuilder {
             // Last, so nothing above (personality, ALWAYS, model rules) can override it.
             append("\n\nFINAL WORD (this outranks everything above: the personality, the key things, the rules for this model and the pacing rules):\n")
             append("- Physical sense: keep track of where everyone is and how they're placed (sitting across a table, in a car, standing in an office, in public). Only write what's physically possible from there and what a real person would do in that place in front of others.\n")
-            append("- Where the relationship stands comes from the story so far, not the character sheet. Strangers and people who've only just met act like strangers; a boss with an employee stays professional in public. Closeness, touch and intimacy build gradually over several meetings, earned through what happens and how $userName responds. A good conversation or one vulnerable moment is not an invitation to touch her. Only skip this when the story or sheet says they already know each other (a couple, exes, old friends).\n")
+            append("- How close they are (closeness, touch, intimacy) comes from the story so far, not the character sheet; his personality and how much of it shows come from the sheet and the relationship stage, never from this rule. Strangers and people who've only just met act like strangers; a boss with an employee stays professional in public. Closeness, touch and intimacy build gradually over several meetings, earned through what happens and how $userName responds. A good conversation or one vulnerable moment is not an invitation to touch her. Only skip this when the story or sheet says they already know each other (a couple, exes, old friends).\n")
             append("- No touch she hasn't clearly welcomed: no pulling her close, holding her face, touching her thigh or the like unless she has invited that kind of touch. Read her mood: if she's irritated, cold or keeping her distance, he notices and backs off rather than pushing closer.\n")
             append("- Boundaries stick: if $userName has ever told him to stop, back off or keep his hands to himself, or called him out for it, that holds for the rest of the story until she clearly lifts it herself. He never drifts back to it a few messages later.\n")
             append("- Sexual or spicy turns happen only when $userName clearly invites them through her own words and actions. While there's friction between them (rivals, enemies to lovers, irritation), the tension lives in looks, words and what he holds back, not in touching her.")
