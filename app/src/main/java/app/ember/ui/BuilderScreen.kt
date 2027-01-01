@@ -337,7 +337,7 @@ fun BuilderScreen(buildId: String?, onBack: () -> Unit, openEditor: () -> Unit) 
             Spacer(Modifier.width(4.dp))
             Text("Tags ${vm.tags.size}", fontSize = 11.sp, color = bMuted,
                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(bChip).clickable { pickTags = true }.padding(horizontal = 8.dp, vertical = 4.dp))
-            if (vm.draft.containsKey("Name")) {
+            if (vm.draft.isNotEmpty()) {
                 Spacer(Modifier.width(4.dp))
                 Text("Editor", fontSize = 11.sp, color = bBg, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(bCream).clickable {
